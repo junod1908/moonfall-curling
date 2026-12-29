@@ -35,14 +35,14 @@ export function settle(m, before, shooter) {
       shooter.out = true
       message = 'Hog line · Short stone removed'
     } else if (shooter.out) message = 'Out of play'
-    for (const s of m.board) if (s.out && m.stats && !m.simulated) m.stats.outs[s.team]++ // every stone lost, incl. knocked out
+    for (const s of m.board) if (s.out && m.stats && !m.simulated && !s.countedOut) { s.countedOut = true; m.stats.outs[s.team]++ } // each stone lost counted once
     m.board = m.board.filter((s) => !s.out)
   }
   m.thrown++
   return message
 }
 export function finish(m, points = score(m.board)) {
-  for (const s of m.board) if (inHouse(s) && m.stats) m.stats.house[s.team]++ // final positions only
+  for (const s of m.board) if (inHouse(s) && m.stats && !s.countedHouse) { s.countedHouse = true; m.stats.house[s.team]++ } // final positions only, once per stone
   m.scores.push(points)
   m.hammers.push(m.hammer)
   for (let i = 0; i < 2; i++) {

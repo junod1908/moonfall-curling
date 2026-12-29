@@ -21,7 +21,7 @@ import {
 import { match, turn, settle, finish, advance, recordShot } from './rules.js'
 import { plan, calls } from './ai-skip.js'
 import { sheet, oval } from './render-sheet.js'
-import { stone, hero, trail, prediction, coral, dust } from './render-stones.js'
+import { stone, trail, prediction, coral, dust } from './render-stones.js'
 import { refresh, modal, updateMeters } from './hud.js'
 import { mix, tick, clack, chime } from './audio.js'
 import { bind } from './input.js'
@@ -42,7 +42,7 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 function preset(call) {
   s.call = call
   const target = s.m.board
-    .filter((r) => !r.out && (call === 'freeze' || r.team !== turn(s.m)))
+    .filter((r) => !r.out && r.team !== turn(s.m))
     .sort((a, b) => distance(a) - distance(b))[0]
   const aimed = (call === 'freeze' || call === 'takeout') && target
   if ((call === 'freeze' || call === 'takeout') && !target) call = 'draw' // no empty-target calls
@@ -57,7 +57,24 @@ function preset(call) {
       : call === 'takeout'
         ? { weight, spin, angle: line(weight, spin, s.ice, x, y) }
         : solveWeight(weights[call] ?? 880, spin, s.ice, x, y)
-  s.target = { x, y, label: aimed ? (call === 'takeout' ? 'target: shot rock' : 'target: freeze stone') : call === 'guard' ? 'target: guard line' : 'target: button' }
+  // Search nearby lines/weights for one that actually reaches the called
+  // stone; if the cluster blocks every line, say so instead of pretending.
+  let blocked = false
+  if (aimed) {
+    let bestShot = s.shot, bestGap = Infinity
+    for (const wScale of [0.85, 1, 1.15, 1.3])
+      for (const aOff of [-0.05, -0.025, 0, 0.025, 0.05]) {
+        const cand = { weight: Math.min(1750, s.shot.weight * wScale), spin, angle: s.shot.angle + aOff } // never above slider max
+        const sim = simulate(s.m.board, cand, s.ice, turn(s.m))
+        const gap = distance(sim.shooter, target)
+        const hit = sim.stones[s.m.board.indexOf(target)]?.touched
+        const scoreGap = hit ? gap - 500 : gap
+        if (scoreGap < bestGap) { bestGap = scoreGap; bestShot = cand }
+      }
+    s.shot = bestShot
+    blocked = bestGap > 60
+  }
+  s.target = { x, y, label: aimed ? (blocked ? 'target blocked — peel or guard instead' : call === 'takeout' ? 'target: opponent shot rock' : 'target: opponent stone to freeze') : call === 'guard' ? 'target: guard line' : 'target: button' }
   s.path = null
 }
 function prepare() {
@@ -171,8 +188,8 @@ function sweepControl(r) {
     const dx = s.pointer[0] - r.x, dy = s.pointer[1] - r.y
     const ahead = Math.exp(-(((dx - 48) / 62) ** 2))
     const centred = Math.exp(-((dy / 58) ** 2))
-    quality = dx < -40 || Math.abs(dy) > 105 ? 0 : 0.45 + 0.55 * centred // mouse hold ahead registers as stone catches up
-    bias = Math.max(-0.8, Math.min(0.8, dy / 70))
+    quality = dx < -90 || Math.abs(dy) > 165 ? 0 : 0.6 + 0.4 * centred // following the stone in a wide lane always registers
+    bias = Math.max(-1, Math.min(1, dy / 55))
     lane = dy < -26 ? 'left of lane — steering left' : dy > 26 ? 'right of lane — steering right' : 'centred ahead'
     s.brushPos = [r.x + 48, r.y + Math.max(-60, Math.min(60, dy))]
   } else s.brushPos = [r.x + 48, r.y + s.sweepSide * 34]
@@ -184,14 +201,14 @@ function sweepControl(r) {
       strength === 0
         ? 'Off the lane — no effect. Brush ahead of the stone, inside the dashed lane.'
         : (strength > 0.82 ? 'PERFECT LANE' : strength > 0.55 ? 'Good brush' : ratio > 0.78 ? 'Too early — barely bites' : 'Weak brush') +
-          ' · ' + lane + ' · straighter −' + Math.round(91 * strength) + '% curl · carry +' +
-          Math.round((1 / (1 - 0.32 * strength) - 1) * 100) + '%',
+          ' · ' + lane + ' · steering ' + (bias < -0.15 ? 'left' : bias > 0.15 ? 'right' : 'straight') + ' · straighter −' + Math.round(75 * strength) + '% curl · carry +' +
+          Math.round((1 / (1 - 0.24 * strength) - 1) * 100) + '%',
   }
   return { strength, bias }
 }
 function slide() {
   const r = s.shooter
-  const want = s.ai ? s.frames < s.shot.brushSteps : s.hold
+  const want = s.ai ? s.frames < s.shot.brushSteps : s.hold || !!s.pointer // moving with the stone sweeps; holding sweeps full
   s.brushing = !!(want && !s.hot && !r.out && speed(r) > 0)
   const control = s.brushing ? sweepControl(r) : { strength: 0, bias: 0 }
   const strength = control.strength
@@ -234,12 +251,16 @@ function action(k, value) {
     if (k === 'weight') {
       s.shot.weight = clamp(value, 40, 1750)
       updateMeters(s)
-    } else
+    } else {
       s.shot.angle = clamp(
         k === 'aim' ? Math.atan2(value[1] - Y, Math.max(value[0], 700) - HACK) : s.shot.angle + value,
         -0.45,
         0.45,
       )
+      s.target = k === 'aim'
+        ? { x: value[0], y: value[1], label: 'aim point' }
+        : { x: X, y: Y + Math.tan(s.shot.angle) * (X - HACK), label: 'aim line at house' }
+    }
     s.path = null
     return
   }
@@ -316,44 +337,46 @@ function stage(kind) {
   s.cover = kind === 'cover'
   s.frozen = true
   const m = s.m
-  for (const result of [
-    [0, 2],
-    [2, 0],
-    [0, 1],
-    [3, 0],
-    [0, 1],
-  ]) {
-    finish(m, result)
-    advance(m)
-  }
-  m.thrown = 11
-  m.stats = { shots: [30, 29], house: [14, 13], hits: [11, 12], outs: [3, 2], sweep: [18.4, 21.2] }
-  m.board = [
-    [0, 1000, 312],
-    [1, 1099, 405],
-    [0, 962, 429],
-    [1, 1048, 372],
-    [1, 1140, 322],
-    [0, 1066, 476],
-    [1, 799, 423],
-    [0, 864, 278],
-    [1, 930, 318],
-    [0, 1012, 430],
-    [1, 882, 462],
-  ].map(([t, x, y], i) => ({ ...rock(t, x, y), rotation: i * 1.37, crossed: true }))
-  if (kind === 'aim') {
-    finish(m, [2, 0])
-    advance(m)
-    finish(m, [0, 2])
-    advance(m)
+  if (kind === 'score' || kind === 'aim') {
+    // Screenshot staging for aim/score views only — never the cover.
+    for (const result of [[0, 2], [2, 0], [0, 1], [3, 0], [0, 1]]) { finish(m, result); advance(m) }
     m.thrown = 11
+    m.stats = { shots: [30, 29], house: [14, 13], hits: [11, 12], outs: [3, 2], sweep: [18.4, 21.2] }
     m.board = [
-      [1, 1050, 350],
-      [1, 776, 363],
-      [0, 898, 266],
-      [0, 1130, 314],
-      [1, 994, 285],
-    ].map((a) => rock(...a))
+      [0, 1000, 312], [1, 1099, 405], [0, 962, 429], [1, 1048, 372], [1, 1140, 322],
+      [0, 1066, 476], [1, 799, 423], [0, 864, 278], [1, 930, 318], [0, 1012, 430], [1, 882, 462],
+    ].map(([t, x, y], i) => ({ ...rock(t, x, y), rotation: i * 1.37, crossed: true }))
+  }
+  if (kind === 'aim') {
+    finish(m, [2, 0]); advance(m); finish(m, [0, 2]); advance(m)
+    m.thrown = 11
+    m.board = [[1, 1050, 350], [1, 776, 363], [0, 898, 266], [0, 1130, 314], [1, 994, 285]].map((a) => rock(...a))
+  }
+  if (kind === 'cover') {
+    // Honest cover: a real sheet moment at normal stone scale — red stone
+    // curling toward the house on a curved swept trail, brush centred
+    // ahead of it. No staged score/end HUD, no giant foreground stone.
+    m.end = 8
+    m.board = [
+      [1, 1052, 338], [0, 1008, 398], [1, 972, 300], [0, 1104, 424], [0, 806, 300],
+    ].map(([t, x, y], i) => ({ ...rock(t, x, y), rotation: i * 1.37, crossed: true }))
+    prepare()
+    s.ice = ice(8, 0)
+    s.call = 'draw'
+    s.shot = { spin: 1, weight: weightFor(760, s.ice), angle: -0.16 }
+    release()
+    s.hold = true
+    s.trail = []
+    while (s.shooter.x < 700) {
+      s.pointer = [s.shooter.x + 48, s.shooter.y]
+      slide()
+      if (s.phase !== 'slide') break
+    }
+    s.brushing = true
+    s.brushPos = [s.shooter.x + 48, s.shooter.y]
+    s.message = ''
+    refresh(s)
+    return
   }
   prepare()
   s.message = ''
@@ -367,7 +390,7 @@ function stage(kind) {
   }
   if (kind === 'aim') {
     s.call = 'takeout'
-    s.target = { x: 1050, y: 350, label: 'target: shot rock' }
+    s.target = { x: 1050, y: 350, label: 'target: opponent shot rock' }
     s.shot = { weight: 1110, spin: 1, angle: line(1110, 1, s.ice, 1050, 350) }
     refresh(s)
     return
@@ -376,8 +399,8 @@ function stage(kind) {
   s.shot = { spin: 1, weight: weightFor(735, s.ice), angle: -0.11 }
   release()
   s.hold = true
-  while (s.shooter.x < (s.cover ? 715 : 625)) {
-    s.pointer = [s.shooter.x + 48, s.shooter.y] // brush centred ahead of the stone
+  while (s.shooter.x < 625) {
+    s.pointer = [s.shooter.x + 48, s.shooter.y]
     slide()
   }
   updateMeters(s)
@@ -441,7 +464,6 @@ function render() {
         'white',
       )
     }
-  if (s.cover) hero(c)
   c.restore()
 }
 let last = performance.now()
@@ -481,5 +503,6 @@ function frame(now) {
 }
 bind(s, action)
 const shot = new URLSearchParams(location.search).get('shot')
+s.shotMode = shot
 stage(['aim', 'sweep', 'score'].includes(shot) ? shot : 'cover')
 requestAnimationFrame(frame)

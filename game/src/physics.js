@@ -27,13 +27,13 @@ export function step(stones, ice, brush = null, strength = 0, hit, measure = fal
     const v = speed(s)
     if (s.out || !v) continue
     const sweep = s === brush ? strength : 0
-    const next = Math.max(0, v - 210 * ice.g * ice.pebble * (1 - 0.32 * sweep) * DT)
-    const curl = (ice.curl * s.spin * (1 - 0.91 * sweep) * 17 * ice.g ** -0.34) / (1 + v / 260)
+    const next = Math.max(0, v - 210 * ice.g * ice.pebble * (1 - 0.24 * sweep) * DT)
+    const curl = (ice.curl * s.spin * (1 - 0.75 * sweep) * 17 * ice.g ** -0.34) / (1 + v / 260)
     const turn = (curl * DT) / Math.max(v, 40)
     let vx = ((s.vx - s.vy * turn) * next) / v,
       vy = ((s.vy + s.vx * turn) * next) / v
     if (sweep && bias) {
-      const steer = (bias * sweep * 14 * DT) / Math.max(v, 60)
+      const steer = (bias * sweep * 27 * DT) / Math.max(v, 60)
       const px = -vy * steer
       vx += px
       vy += vx * steer

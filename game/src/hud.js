@@ -73,10 +73,10 @@ export function refresh(s) {
   document.documentElement.style.setProperty('--blue', s.skip.color)
   const t = turn(s.m)
   hud.innerHTML =
-    stats(s) +
     (s.cover
-      ? logo() + btn('play', 'PLAY ▸', 'play')
-      : `
+      ? logo() + '<div class="scalestrip">8 ENDS · 128 STONES · 16 RIVAL SKIPS · 8 LUNAR VENUES · 36 DRILLS</div>' +
+        (s.shotMode === 'cover' ? '' : btn('play', 'PLAY ▸', 'play'))
+      : stats(s) + `
     <div class="turn"><span>${s.phase === 'end' ? '<b>End ' + s.m.end + ' complete</b>' : '<b class="' + (t ? 'blue' : 'red') + '">' + (s.ai ? s.skip.name : team(t)) + '</b> · ' + (s.mode === 'drill' ? s.drill.name : 'Stone ' + Math.min(8, 1 + Math.floor(s.m.thrown / 2)) + ' / 8')}</span><small>${s.ice.name} — ${s.ice.character}</small></div>
     <div class="tools"><button aria-label="Toggle sound" data-key="mute">${s.mute ? 'Off' : '♪'}</button><button aria-label="How to play" data-key="help">?</button><button aria-label="Pause" data-key="pause">Ⅱ</button></div>`)
   controls.innerHTML =
@@ -103,7 +103,7 @@ export function updateMeters(s) {
     const el = document.querySelector('#forecast')
     if (el)
       el.textContent =
-        'Unswept: stops x=' + Math.round(f.stop.x) + ' · bend ' + Math.abs(f.drift) + 'px · hangs ' +
+        'Aim ' + (s.shot.angle * 57.3).toFixed(1) + '° · unswept stops x=' + Math.round(f.stop.x) + ' · bend ' + Math.abs(f.drift) + 'px · hangs ' +
         f.hang.toFixed(1) + 's · this weight carries ×' + carryFactor(s.ice.g).toFixed(1) + ' vs Earth'
   }
 }
@@ -122,9 +122,10 @@ function table(s) {
     <tr class="hammerrow"><td>Hammer</td>${ends.map((i) => '<td>' + (m.hammers[i] === undefined ? '·' : m.hammers[i] ? '<span class="blue">◆</span>' : '<span class="red">◆</span>') + '</td>').join('')}<td></td></tr></table>
   <div class="match-stats">
     ${statRow('Stones thrown', (t) => liveShots[t])}
-    ${statRow('In house now · cumulative', (t) => liveHouse[t] + ' · ' + pct(liveHouse[t], liveShots[t]))}
+    ${statRow('Finished in house (total)', (t) => st.house[t] + ' · ' + pct(st.house[t], liveShots[t]))}
+    ${statRow('In house now', (t) => m.board.filter((r) => r.team === t && inHouse(r)).length)}
     ${statRow('Contact made', (t) => st.hits[t])}
-    ${statRow('Stones lost out · cumulative', (t) => st.outs[t])}
+    ${statRow('Stones lost out (total)', (t) => st.outs[t])}
     ${statRow('Sweep time', (t) => st.sweep[t].toFixed(1) + 's')}
   </div>`
 }
@@ -170,8 +171,9 @@ function content(s, id) {
       return [
         'How to Play',
         `<p><strong>Aim</strong> on the ice with the pointer or ↑ ↓. The dots predict an unswept shot. Select a call with 1–4, turn with Q / E and tune weight with ← → or the slider (one weight control, no duplicate presets). Drag on the ice to aim — clicking never throws. Press Release or Space to throw. Hold A / D while sweeping with Space to steer the brush.</p>
-    <p><strong>Sweep with intent:</strong> hold the mouse on the ice <em>ahead</em> of your moving stone and follow it — brush position, timing and side all matter. Centred ahead it carries farther and runs straighter (the readout shows the %); brush left or right of the lane to steer the line that way, or hold A / D with Space. Sweeping early at full speed barely bites; as the stone slows it bends the line most. Release to cool the brush before it overheats.</p>
+    <p><strong>Sweep with intent:</strong> move the mouse with your moving stone inside the dashed lane (holding sweeps at full strength) — brush position, timing and side all matter. Centred ahead it carries farther and runs straighter (the readout shows the %); brush left or right of the lane to steer the line that way, or hold A / D with Space. Sweeping early at full speed barely bites; as the stone slows it bends the line most. Release to cool the brush before it overheats.</p>
     <p><strong>Gravity drops every end</strong> (1.00g → 0.16g): the same launch speed carries up to ×6.3 farther, stones slide longer, regolith dust floats, and curl grows +86% by the last end. Weight is launch power: the same power carries farther every end, so dial it down as gravity falls (a button draw needs about 921 at 1.00g, only about 147 at 0.16g). Sweep steer is measurable: the readout shows curl cut % and carry gain % while you brush. The forecast shows stop, bend and hang time before you throw.</p>
+    <p><strong>Play the gravity:</strong> early ends reward honest draw weight and guards. As g falls, shave weight every end, aim wider to allow the late curl, prefer freeze over force, and sweep late on the side you want the line to bend toward. The end banner states the tactic for that gravity.</p>
     <p><strong>Score</strong> one per stone touching the house closer than the other side’s best. Hammer throws last and passes to the side that didn’t score. A blank keeps hammer. Ties after eight ends go to extras.</p>
     <p>Clear the second red line fully or hit a stone. Opposing guards in front of the house are protected for five throws. Esc pauses · M toggles sound.</p>`,
         back,

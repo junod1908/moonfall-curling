@@ -137,3 +137,27 @@ console.log('AI declares intent: ' + intentPlan.intent)
 assert(weightFor(921, ice(8)) < 160 && weightFor(921, ice(1)) === 921)
 assert(simulate([], { weight: 921, spin: 1, angle: 0 }, ice(8)).shooter.out)
 console.log('Launch-weight gravity: button draw 921 Earth px at 1.00g -> ' + weightFor(921, ice(8)) + ' at 0.16g')
+
+// repair4 invariants: monotonic ladder, stats partition, sweep registration model
+assert(skips.every((k, i) => i === 0 || k.accuracy > skips[i - 1].accuracy), 'ladder accuracy strictly rises')
+{
+  const m2 = match(), rnd = seeded(99)
+  for (let end = 1; end <= 8; end++) {
+    const surface = ice(end, 3)
+    while (m2.thrown < 16) {
+      const team = turn(m2), before = m2.board
+      const shot = plan(m2, surface, team ? skips[0] : skips[7], rnd).shot
+      const r = simulate(before, shot, surface, team)
+      m2.board = r.stones
+      settle(m2, before, r.shooter)
+      m2.stats.shots[team]++
+    }
+    finish(m2); advance(m2)
+  }
+  for (const t of [0, 1]) {
+    assert.equal(m2.stats.shots[t], 64)
+    assert(m2.stats.house[t] + m2.stats.outs[t] <= 64,
+      `stats partition team ${t}: house ${m2.stats.house[t]} + outs ${m2.stats.outs[t]} <= 64`)
+  }
+  console.log('repair4: ladder monotonic · stats partition house+outs<=64 both teams · final ' + m2.total.join('–'))
+}

@@ -587,3 +587,11 @@ button.active small { color: #201304; }
 /* repair3: notice clear of stats, weight label readable */
 #notice { top: 168px; }
 .weightbox .label { display:flex; justify-content:space-between; gap:10px; white-space:nowrap; }
+
+/* repair4: honest cover strip, readable HUD, unclipped ladder */
+.scalestrip { position:absolute; left:112px; bottom:34px; font-size:22px; font-weight:800; letter-spacing:2.5px; color:#f4faff; background:rgba(5,14,34,.82); border:1px solid rgba(148,178,219,.45); border-radius:12px; padding:12px 18px; }
+.intent { font-size:15.5px; }
+.dialog { width:1060px; max-height:680px; overflow:auto; }
+.grid.skips { max-height:308px; overflow-y:auto; padding:6px 4px 10px; }
+.match-stats { grid-template-columns:repeat(6,1fr); }
+.mstat small { font-size:12.5px; line-height:1.25; }

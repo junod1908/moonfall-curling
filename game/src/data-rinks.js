@@ -1,14 +1,14 @@
 // Lunar venues and the gravity ladder: one named gravity event per end.
 export const gravity = [1, 0.84, 0.68, 0.52, 0.4, 0.28, 0.21, 0.16]
 export const gravityEvents = [
-  ['Earthweight', 'Home gravity. Trust your arm.'],
-  ['First Lightening', 'The sheet starts to let go.'],
-  ['Long Slide', 'Same speed, half again the carry.'],
-  ['Half-G Drift', 'Curl wakes up as the stone slows.'],
-  ['Regolith Rise', 'Dust hangs. Brush heat matters.'],
-  ['Feather Line', 'Guards float long. Sweep to straighten.'],
-  ['Near-Silent Ice', 'A whisper of weight reaches the house.'],
-  ['Featherfall', '0.16g. Every touch is a decision.'],
+  ['Earthweight', 'Home gravity. Draw weight is honest; set guards early.'],
+  ['First Lightening', 'Carry grows: shave weight, guards run longer.'],
+  ['Long Slide', 'Same speed carries half again. Aim wider of the button.'],
+  ['Half-G Drift', 'Curl wakes late. Sweep late to steer, not early.'],
+  ['Regolith Rise', 'Dust hangs, brush heat matters. Short, timed sweeping.'],
+  ['Feather Line', 'Guards float long. Feather weight; freeze beats force.'],
+  ['Near-Silent Ice', 'A whisper reaches the house. Dial weight right down.'],
+  ['Featherfall', '0.16g: tiny weight, huge curl. Sweep side steers the finish.'],
 ].map(([name, note], i) => ({ name, note, g: gravity[i] }))
 // name, pebble (drag), curl, ice tint, dust level, landmark, character line
 export const rinks = [

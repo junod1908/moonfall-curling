@@ -1,0 +1,12 @@
+{
+  "name": "Moonfall Curling",
+  "short_name": "Moonfall",
+  "description": "Curling where gravity drops every end, 1.00g to 0.16g. 8 ends, 128 stones, 16 rival skips, 8 lunar venues, 36 drills.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#040918",
+  "theme_color": "#040918",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

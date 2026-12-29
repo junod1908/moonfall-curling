@@ -39,12 +39,14 @@ export function bind(s, action) {
     if (b) { action(b.dataset.key); b.blur() }
   })
   stage.addEventListener('input', (e) => action('weight', +e.target.value))
-  const stop = () => { s.hold = false; action('side', 0) }
+  const stop = () => { s.hold = false; action('side', 0); action('pointer', null) }
   window.addEventListener('pointerup', stop)
   window.addEventListener('pointercancel', stop)
-  window.addEventListener('blur', () => {
+  // Focus loss alone never pauses (it fired repeatedly during AI turns);
+  // only a truly hidden tab pauses, and only mid-slide.
+  document.addEventListener('visibilitychange', () => {
     stop()
-    if (!s.cover && !s.stack.length && ['slide', 'plan'].includes(s.phase)) { s.pauseReason = 'Paused — window lost focus'; action('pause') }
+    if (document.hidden && !s.cover && !s.stack.length && s.phase === 'slide') { s.pauseReason = 'Paused — tab hidden'; action('pause') }
   })
   window.addEventListener('keyup', (e) => {
     if (e.key === ' ') stop()
@@ -93,8 +95,8 @@ export function bind(s, action) {
       e.preventDefault()
       const sign = key === 'arrowleft' || key === 'arrowup' ? -1 : 1
       if (key === 'arrowleft' || key === 'arrowright')
-        action('weight', s.shot.weight + sign * (e.shiftKey ? 20 : 3))
-      else action('angle', sign * (e.shiftKey ? 0.004 : 0.0007))
+        action('weight', s.shot.weight + sign * (e.shiftKey ? 30 : 6))
+      else action('angle', sign * (e.shiftKey ? 0.01 : 0.0022)) // felt on the forecast, fine with no Shift
     }
     const command = {
       q: 'out',
