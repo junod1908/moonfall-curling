@@ -13,6 +13,8 @@ import {
   launch,
   step,
   distance,
+  weightFor,
+  solveWeight,
 } from '../game/src/physics.js'
 import { score, match, turn, advance, settle, finish, inHouse } from '../game/src/rules.js'
 import { plan } from '../game/src/ai-skip.js'
@@ -39,8 +41,8 @@ for (let i = 0; i < 8; i++)
     const surface = ice(end, i)
     const shot = (weight) => ({ weight, angle: line(weight, 1, surface), spin: 1 })
     const target = rock(1, X, Y)
-    assert(inHouse(simulate([], shot(weights.draw), surface).shooter))
-    assert(simulate([target], shot(weights.takeout), surface).stones[0].out)
+    assert(inHouse(simulate([], solveWeight(weights.draw, 1, surface), surface).shooter))
+    assert(simulate([target], shot(weightFor(weights.takeout, surface)), surface).stones[0].out)
   }
 console.log('Sweep carries farther and straightens · draws and takeouts pass on all 64 venue-gravity combinations')
 const position = [rock(0, X, Y), rock(0, X - 43, Y), rock(1, X + 60, Y), rock(0, X, Y + 101)]
@@ -79,7 +81,7 @@ for (let end = 1; end <= 8; end++) {
       before = game.board
     const shot = team
       ? plan(game, surface, skips[shots % 16], random).shot
-      : { weight: 921, spin: 1, angle: line(921, 1, surface) }
+      : { weight: weightFor(921, surface), spin: 1, angle: line(weightFor(921, surface), 1, surface) }
     const result = simulate(before, shot, surface, team)
     game.board = result.stones
     settle(game, before, result.shooter)
@@ -98,10 +100,10 @@ for (const drill of drills) {
     t = drill.stones[0]
   let solved = false
   outer: for (const spin of [-1, 1])
-    for (const weight of [560, 640, 700, 760, 830, 900, 970, 1050, 1130, 1220, 1330, 1480]) {
+    for (const weight of [560, 640, 700, 760, 830, 900, 970, 1050, 1130, 1220, 1330, 1480].map((w) => weightFor(w, surface))) {
       const base = line(weight, spin, surface, t.x, t.y)
       for (const off of [-0.09, -0.06, -0.035, -0.015, 0, 0.015, 0.035, 0.06, 0.09]) {
-        const shot = drill.call === 'freeze' && weight === 900
+        const shot = drill.call === 'freeze' && weight === weightFor(900, surface)
           ? freezeShot(t, spin, surface)
           : { weight, spin, angle: base + off }
         const { stones, shooter } = simulate(drill.stones, shot, surface)
@@ -117,7 +119,7 @@ console.log('All 36 drills have a passing shot')
 // Sweep steering and gravity feel, measured not asserted by eye.
 import { forecast } from '../game/src/physics.js'
 const lowIce = ice(8)
-const lowShot = { weight: 921, spin: 1, angle: line(921, 1, lowIce) }
+const lowShot = solveWeight(921, 1, lowIce)
 const earthShot = { weight: 921, spin: 1, angle: line(921, 1, sheet) }
 const lowF = forecast([], lowShot, lowIce), earthF = forecast([], earthShot, sheet)
 assert(lowF.hang > earthF.hang * 1.8 && Math.abs(lowF.drift) > Math.abs(earthF.drift) * 3)
@@ -130,3 +132,8 @@ console.log('0.16g hang ' + lowF.hang.toFixed(1) + 's vs 1.00g ' + earthF.hang.t
 const intentPlan = plan(match(), sheet, skips[15], seeded(7))
 assert(intentPlan.intent && intentPlan.quote === skips[15].quote)
 console.log('AI declares intent: ' + intentPlan.intent)
+
+// Gravity is felt on the slider: same weight flies out at 0.16g, scaled weight draws.
+assert(weightFor(921, ice(8)) < 160 && weightFor(921, ice(1)) === 921)
+assert(simulate([], { weight: 921, spin: 1, angle: 0 }, ice(8)).shooter.out)
+console.log('Launch-weight gravity: button draw 921 Earth px at 1.00g -> ' + weightFor(921, ice(8)) + ' at 0.16g')

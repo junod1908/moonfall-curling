@@ -8,17 +8,17 @@
 
 ## Play
 
-From this directory run `python3 -m http.server 8000 --directory game` and open [Moonfall Curling](http://localhost:8000). The browser loads native modules from the local server. No build, downloads, or account required.
+Play in the browser: [Moonfall Curling](https://junod1908.github.io/moonfall-curling/game/). Or run `python3 -m http.server 8000 --directory game` locally. No build, downloads, or account required.
 
 Choose **Play** for the skip ladder, two-player hotseat, or drills. Sixteen rival skips — the Cartographer, the Avalanche, Vera Moon the Featherfall and thirteen more, each with a temperament, a home venue, an emblem on their stones and a declared intent before every rival shot — across eight lunar venues from Tranquility Bay's habitat domes to Aristarchus Glow's bending plateau. A skip starts on home ice, where their delivery error is smaller. Win to challenge the next skip.
 
 | Action | Mouse or touch | Keyboard |
 | --- | --- | --- |
-| Aim | Point on the ice | Up / Down |
+| Aim | Drag on the ice | Up / Down |
 | Call | Draw, Guard, Takeout, Freeze | 1 / 2 / 3 / 4 |
 | Turn | Spin buttons | Q / E |
 | Weight | Drag the one weight slider | Left / Right |
-| Throw | Click the ice or Release | Space |
+| Throw | Release button (clicking the ice only aims) | Space |
 | Sweep | Hold on the ice ahead of the stone; brush position, timing and side steer the line | Hold Space, steer with A / D |
 | Pause, help, sound | Top-right controls | Esc or P, H, M |
 | Navigate menus | Click a button | Tab or arrows, Enter, Esc |

@@ -11,8 +11,7 @@ export function recordShot(m, shooter) {
   const t = shooter.team, st = m.stats
   st.shots[t]++
   if (shooter.touched) st.hits[t]++
-  if (!shooter.out && inHouse(shooter)) st.house[t]++
-  if (shooter.out) st.outs[t]++
+  // house/outs are tallied in settle/finish from final positions, not at rest
 }
 export function score(board) {
   const sorted = board.filter(inHouse).sort((a, b) => distance(a) - distance(b))
@@ -36,12 +35,14 @@ export function settle(m, before, shooter) {
       shooter.out = true
       message = 'Hog line · Short stone removed'
     } else if (shooter.out) message = 'Out of play'
+    for (const s of m.board) if (s.out && m.stats && !m.simulated) m.stats.outs[s.team]++ // every stone lost, incl. knocked out
     m.board = m.board.filter((s) => !s.out)
   }
   m.thrown++
   return message
 }
 export function finish(m, points = score(m.board)) {
+  for (const s of m.board) if (inHouse(s) && m.stats) m.stats.house[s.team]++ // final positions only
   m.scores.push(points)
   m.hammers.push(m.hammer)
   for (let i = 0; i < 2; i++) {

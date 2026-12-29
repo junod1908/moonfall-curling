@@ -7,6 +7,8 @@ import {
   HACK,
   DT,
   weights,
+  weightFor,
+  solveWeight,
   speed,
   rock,
   line,
@@ -43,14 +45,18 @@ function preset(call) {
     .filter((r) => call === 'freeze' || r.team !== turn(s.m))
     .sort((a, b) => distance(a) - distance(b))[0]
   const aimed = (call === 'freeze' || call === 'takeout') && target
-  const x = aimed ? target.x : X
+  if ((call === 'freeze' || call === 'takeout') && !target) call = 'draw' // no empty-target calls
+  s.call = call
+  const x = aimed ? target.x : call === 'guard' ? 788 : X
   const y = aimed ? target.y : Y
-  const weight = weights[call] ?? 880
+  const weight = weightFor(weights[call] ?? 880, s.ice)
   const spin = s.shot?.spin || 1
   s.shot =
     aimed && call === 'freeze'
       ? freezeShot(target, spin, s.ice)
-      : { weight, spin, angle: line(weight, spin, s.ice, x, y) }
+      : call === 'takeout'
+        ? { weight, spin, angle: line(weight, spin, s.ice, x, y) }
+        : solveWeight(weights[call] ?? 880, spin, s.ice, x, y)
   s.path = null
 }
 function prepare() {
@@ -164,7 +170,7 @@ function sweepControl(r) {
     const dx = s.pointer[0] - r.x, dy = s.pointer[1] - r.y
     const ahead = Math.exp(-(((dx - 48) / 62) ** 2))
     const centred = Math.exp(-((dy / 58) ** 2))
-    quality = 0.25 + 0.75 * ahead * (0.45 + 0.55 * centred)
+    quality = dx < 0 || dx > 115 || Math.abs(dy) > 72 ? 0 : 0.25 + 0.75 * ahead * (0.45 + 0.55 * centred)
     bias = Math.max(-0.8, Math.min(0.8, dy / 70))
     lane = dy < -26 ? 'left of lane — steering left' : dy > 26 ? 'right of lane — steering right' : 'centred ahead'
     s.brushPos = s.pointer
@@ -174,9 +180,11 @@ function sweepControl(r) {
   const strength = Math.min(1, quality * timing)
   s.sweepInfo = {
     text:
-      (strength > 0.82 ? 'PERFECT LANE' : strength > 0.55 ? 'Good brush' : ratio > 0.78 ? 'Too early — barely bites' : 'Off the lane') +
-      ' · ' + lane + ' · straighter −' + Math.round(91 * strength) + '% curl · carry +' +
-      Math.round((1 / (1 - 0.32 * strength) - 1) * 100) + '%',
+      strength === 0
+        ? 'Off the lane — no effect. Brush ahead of the stone, inside the dashed lane.'
+        : (strength > 0.82 ? 'PERFECT LANE' : strength > 0.55 ? 'Good brush' : ratio > 0.78 ? 'Too early — barely bites' : 'Weak brush') +
+          ' · ' + lane + ' · straighter −' + Math.round(91 * strength) + '% curl · carry +' +
+          Math.round((1 / (1 - 0.32 * strength) - 1) * 100) + '%',
   }
   return { strength, bias }
 }
@@ -186,8 +194,8 @@ function slide() {
   s.brushing = !!(want && !s.hot && !r.out && speed(r) > 0)
   const control = s.brushing ? sweepControl(r) : { strength: 0, bias: 0 }
   const strength = control.strength
-  if (s.brushing) s.m.stats.sweep[r.team] += DT
-  s.heat = clamp(s.heat + (s.brushing ? 0.52 * (0.5 + strength) : -0.34) * DT * Math.sqrt(s.ice.g), 0, 1)
+  if (s.brushing && strength > 0) s.m.stats.sweep[r.team] += DT
+  s.heat = clamp(s.heat + (s.brushing && strength > 0 ? 0.52 * (0.5 + strength) : -0.34) * DT * Math.sqrt(s.ice.g), 0, 1)
   if (s.heat === 1) s.hot = true
   if (s.heat < 0.4) s.hot = false
   const active = step(s.m.board, s.ice, r, strength, collision, false, control.bias)
@@ -223,7 +231,7 @@ function action(k, value) {
   if (k === 'aim' || k === 'angle' || k === 'weight') {
     if (s.phase !== 'aim') return
     if (k === 'weight') {
-      s.shot.weight = clamp(value, 430, 1750)
+      s.shot.weight = clamp(value, 40, 1750)
       updateMeters(s)
     } else
       s.shot.angle = clamp(
@@ -328,6 +336,9 @@ function stage(kind) {
     [0, 1066, 476],
     [1, 799, 423],
     [0, 864, 278],
+    [1, 930, 318],
+    [0, 1012, 430],
+    [1, 882, 462],
   ].map(([t, x, y], i) => ({ ...rock(t, x, y), rotation: i * 1.37, crossed: true }))
   if (kind === 'aim') {
     finish(m, [2, 0])
@@ -360,11 +371,11 @@ function stage(kind) {
     return
   }
   s.call = 'draw'
-  s.shot = { spin: 1, weight: 735, angle: -0.065 }
+  s.shot = { spin: 1, weight: weightFor(735, s.ice), angle: -0.2 }
   release()
   s.hold = true
   while (s.shooter.x < (s.cover ? 715 : 625)) {
-    s.pointer = [s.shooter.x + 48, s.shooter.y - 6]
+    s.pointer = [s.shooter.x + 48, s.shooter.y] // brush centred ahead of the stone
     slide()
   }
   updateMeters(s)

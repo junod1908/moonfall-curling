@@ -4,7 +4,7 @@ import { rinks } from './data-rinks.js'
 // and the call their temperament reaches for first.
 // name, accuracy, aggression, sweep, preferred, color, home, epithet, trait, quote, emblem
 export const skips = [
-  ['Nova Reid', 0.32, 0.27, 0.34, 'draw', '#40baff', 0, 'The Cartographer', 'Maps every line twice', 'Draw me a map to the button.', 'ring'],
+  ['Nova Reid', 0.62, 0.4, 0.55, 'draw', '#40baff', 0, 'The Cartographer', 'Maps every line twice', 'Draw me a map to the button.', 'ring'],
   ['Lio Chen', 0.39, 0.39, 0.42, 'guard', '#36dbcf', 3, 'The Locksmith', 'Guards first, questions later', 'Nothing enters without my key.', 'bar'],
   ['Mae Vega', 0.44, 0.63, 0.37, 'takeout', '#ae98ff', 1, 'The Quarrywoman', 'Hits like a dropped girder', 'That rock is coming out.', 'bolt'],
   ['Oren Park', 0.49, 0.34, 0.58, 'freeze', '#65cdfa', 2, 'The Glazier', 'Freezes stones glass to glass', 'Softly. Let it kiss.', 'diamond'],

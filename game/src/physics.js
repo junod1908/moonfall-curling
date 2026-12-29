@@ -10,8 +10,11 @@ export const weights = { guard: 676, draw: 921, hack: 1100, takeout: 1330, peel:
 export const speed = (s) => Math.hypot(s.vx, s.vy)
 export const distance = (a, b = { x: X, y: Y }) => Math.hypot(a.x - b.x, a.y - b.y)
 export const rock = (team, x, y) => ({ team, x, y, vx: 0, vy: 0, spin: 0, rotation: 0 })
-// Weight is expressed in equivalent straight-line stopping distance on this ice.
-export const velocity = (weight, ice) => Math.sqrt(2 * 210 * ice.g * ice.pebble * weight)
+// Weight is launch energy in Earth-equivalent pixels: the same weight (same
+// release speed) stops weight/(g*pebble) px away, so falling gravity is felt
+// on the slider — a button draw needs 921 at 1.00g but only ~147 at 0.16g.
+export const velocity = (weight, ice) => Math.sqrt(2 * 210 * ice.pebble * weight)
+export const weightFor = (distance, ice) => Math.round(distance * ice.g * ice.pebble)
 export function launch(team, { angle, spin, weight }, ice) {
   const v = velocity(weight, ice)
   return { ...rock(team, HACK, Y), spin, vx: v * Math.cos(angle), vy: v * Math.sin(angle) }
@@ -30,7 +33,7 @@ export function step(stones, ice, brush = null, strength = 0, hit, measure = fal
     let vx = ((s.vx - s.vy * turn) * next) / v,
       vy = ((s.vy + s.vx * turn) * next) / v
     if (sweep && bias) {
-      const steer = (bias * sweep * 7 * DT) / Math.max(v, 60)
+      const steer = (bias * sweep * 14 * DT) / Math.max(v, 60)
       const px = -vy * steer
       vx += px
       vy += vx * steer
@@ -108,12 +111,12 @@ export function line(weight, spin, ice, x = X, y = Y, brushSteps = 0, strength =
 export function freezeShot(target, spin, ice) {
   const x = target.x - 2 * R,
     y = target.y
-  let weight = Math.hypot(x - HACK, y - Y) + 2
+  let weight = (Math.hypot(x - HACK, y - Y) + 2) * ice.g * ice.pebble
   for (let i = 0; i < 4; i++) {
     const angle = line(weight, spin, ice, x, y)
     const { shooter } = simulate([], { weight, angle, spin }, ice)
     if (shooter.out) break
-    weight += x + 2 - shooter.x
+    weight += (x + 2 - shooter.x) * ice.g * ice.pebble
   }
   weight = Math.round(weight)
   return { weight, angle: line(weight, spin, ice, x, y), spin }
@@ -131,4 +134,25 @@ export function forecast(board, shot, ice, team = 0) {
     hang: path.length * DT,
     carry: Math.round(Math.hypot(shooter.x - HACK, shooter.y - Y)),
   }
+}
+
+// Preset weight solver (Sybil DeepSeek review): bracket + bisect on simulate(),
+// because high-curl low-g arcs stop short of weightFor() and overshoot goes out.
+export function solveWeight(distancePx, spin, ice, x = X, y = Y) {
+  const evaluate = (weight) => {
+    const angle = line(weight, spin, ice, x, y)
+    const { shooter } = simulate([], { weight, angle, spin }, ice)
+    return { weight, angle, shooter, err: shooter.x - x, ok: !shooter.out }
+  }
+  let lo = evaluate(weightFor(distancePx, ice) * 0.7)
+  let hi = evaluate(weightFor(distancePx, ice) * 1.45)
+  let best = [lo, hi].filter((r) => r.ok).sort((a, b) => Math.abs(a.err) - Math.abs(b.err))[0] || lo
+  for (let i = 0; i < 18; i++) {
+    const mid = evaluate((lo.weight + hi.weight) / 2)
+    if (mid.ok && Math.abs(mid.err) < Math.abs(best.err)) best = mid
+    if (!mid.ok || mid.err > 0) hi = mid
+    else lo = mid
+    if (Math.abs(best.err) <= 4) break
+  }
+  return { weight: best.weight, angle: best.angle, spin } // exact: rounding can push high-curl arcs out
 }

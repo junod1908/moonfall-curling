@@ -19,7 +19,7 @@ export function bind(s, action) {
     if (e.target !== canvas || s.stack.length || s.cover) return
     const [x, y] = point(e)
     if (s.phase === 'slide') action('pointer', [x, y])
-    else if (s.phase === 'aim' && y >= 202 && y <= 526 && x > 160) action('aim', [x, y])
+    else if (s.phase === 'aim' && e.buttons & 1 && y >= 202 && y <= 526 && x > 160) action('aim', [x, y]) // drag to aim; hover never moves the line
   })
   stage.addEventListener('pointerdown', (e) => {
     unlock()
@@ -31,10 +31,7 @@ export function bind(s, action) {
     }
     if (e.target === canvas && s.phase === 'aim') {
       const [x, y] = point(e)
-      if (y >= 202 && y <= 526 && x > 160) {
-        action('aim', [x, y])
-        action('release')
-      }
+      if (y >= 202 && y <= 526 && x > 160) action('aim', [x, y]) // click/drag aims only; Release or Space throws
     }
   })
   stage.addEventListener('click', (e) => {
@@ -47,7 +44,7 @@ export function bind(s, action) {
   window.addEventListener('pointercancel', stop)
   window.addEventListener('blur', () => {
     stop()
-    if (!s.cover && !s.stack.length) action('pause')
+    if (!s.cover && !s.stack.length && ['slide', 'plan'].includes(s.phase)) { s.pauseReason = 'Paused — window lost focus'; action('pause') }
   })
   window.addEventListener('keyup', (e) => {
     if (e.key === ' ') stop()
