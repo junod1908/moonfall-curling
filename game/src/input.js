@@ -16,18 +16,18 @@ export function bind(s, action) {
     return [((e.clientX - r.left) * 1280) / r.width, ((e.clientY - r.top) * 720) / r.height]
   }
   stage.addEventListener('pointermove', (e) => {
-    if (e.target !== canvas || s.stack.length || s.cover) return
+    if (s.stack.length || s.cover) return
     const [x, y] = point(e)
-    if (s.phase === 'slide') action('pointer', [x, y])
+    if (s.phase === 'slide') action('pointer', [x, y]) // HUD overlays must not swallow mouse sweep
     else if (s.phase === 'aim' && e.buttons & 1 && y >= 202 && y <= 526 && x > 160) action('aim', [x, y]) // drag to aim; hover never moves the line
   })
   stage.addEventListener('pointerdown', (e) => {
     unlock()
     if (s.stack.length || s.cover || e.button !== 0) return
-    if (s.phase === 'slide' && (e.target === canvas || e.target.closest('[data-key=sweep]'))) {
+    if (s.phase === 'slide' && !e.target.closest('[data-key=pause],[data-key=help],[data-key=mute]')) {
       s.frozen = false
       s.hold = true
-      if (e.target === canvas) action('pointer', point(e))
+      action('pointer', point(e))
     }
     if (e.target === canvas && s.phase === 'aim') {
       const [x, y] = point(e)
@@ -36,7 +36,7 @@ export function bind(s, action) {
   })
   stage.addEventListener('click', (e) => {
     const b = e.target.closest('button')
-    if (b) action(b.dataset.key)
+    if (b) { action(b.dataset.key); b.blur() }
   })
   stage.addEventListener('input', (e) => action('weight', +e.target.value))
   const stop = () => { s.hold = false; action('side', 0) }
@@ -63,6 +63,7 @@ export function bind(s, action) {
       return
     }
     if (s.stack.length) {
+      if (key === ' ') e.preventDefault() // sweep Space must not activate Next End
       if (key === 'tab' || key.startsWith('arrow')) {
         e.preventDefault()
         const list = [...document.querySelectorAll('#menu button')]
@@ -93,7 +94,7 @@ export function bind(s, action) {
       const sign = key === 'arrowleft' || key === 'arrowup' ? -1 : 1
       if (key === 'arrowleft' || key === 'arrowright')
         action('weight', s.shot.weight + sign * (e.shiftKey ? 20 : 3))
-      else action('angle', sign * (e.shiftKey ? 0.012 : 0.002))
+      else action('angle', sign * (e.shiftKey ? 0.004 : 0.0007))
     }
     const command = {
       q: 'out',

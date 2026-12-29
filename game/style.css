@@ -583,3 +583,7 @@ th:first-child {
 button.active small { color: #201304; }
 .grid { gap: 8px; }
 .dialog #title { font-size: 34px; margin-bottom: 12px; }
+
+/* repair3: notice clear of stats, weight label readable */
+#notice { top: 168px; }
+.weightbox .label { display:flex; justify-content:space-between; gap:10px; white-space:nowrap; }

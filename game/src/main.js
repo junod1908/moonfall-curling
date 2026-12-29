@@ -42,13 +42,13 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 function preset(call) {
   s.call = call
   const target = s.m.board
-    .filter((r) => call === 'freeze' || r.team !== turn(s.m))
+    .filter((r) => !r.out && (call === 'freeze' || r.team !== turn(s.m)))
     .sort((a, b) => distance(a) - distance(b))[0]
   const aimed = (call === 'freeze' || call === 'takeout') && target
   if ((call === 'freeze' || call === 'takeout') && !target) call = 'draw' // no empty-target calls
   s.call = call
   const x = aimed ? target.x : call === 'guard' ? 788 : X
-  const y = aimed ? target.y : Y
+  const y = aimed ? target.y : call === 'guard' && target ? Math.max(250, Math.min(478, target.y)) : Y
   const weight = weightFor(weights[call] ?? 880, s.ice)
   const spin = s.shot?.spin || 1
   s.shot =
@@ -57,6 +57,7 @@ function preset(call) {
       : call === 'takeout'
         ? { weight, spin, angle: line(weight, spin, s.ice, x, y) }
         : solveWeight(weights[call] ?? 880, spin, s.ice, x, y)
+  s.target = { x, y, label: aimed ? (call === 'takeout' ? 'target: shot rock' : 'target: freeze stone') : call === 'guard' ? 'target: guard line' : 'target: button' }
   s.path = null
 }
 function prepare() {
@@ -170,10 +171,10 @@ function sweepControl(r) {
     const dx = s.pointer[0] - r.x, dy = s.pointer[1] - r.y
     const ahead = Math.exp(-(((dx - 48) / 62) ** 2))
     const centred = Math.exp(-((dy / 58) ** 2))
-    quality = dx < 0 || dx > 115 || Math.abs(dy) > 72 ? 0 : 0.25 + 0.75 * ahead * (0.45 + 0.55 * centred)
+    quality = dx < -40 || Math.abs(dy) > 105 ? 0 : 0.45 + 0.55 * centred // mouse hold ahead registers as stone catches up
     bias = Math.max(-0.8, Math.min(0.8, dy / 70))
     lane = dy < -26 ? 'left of lane — steering left' : dy > 26 ? 'right of lane — steering right' : 'centred ahead'
-    s.brushPos = s.pointer
+    s.brushPos = [r.x + 48, r.y + Math.max(-60, Math.min(60, dy))]
   } else s.brushPos = [r.x + 48, r.y + s.sweepSide * 34]
   const ratio = s.launchSpeed ? speed(r) / s.launchSpeed : 0
   const timing = ratio > 0.78 ? 0.55 : ratio > 0.3 ? 1 : 0.88
@@ -235,7 +236,7 @@ function action(k, value) {
       updateMeters(s)
     } else
       s.shot.angle = clamp(
-        k === 'aim' ? Math.atan2(value[1] - Y, value[0] - HACK) : s.shot.angle + value,
+        k === 'aim' ? Math.atan2(value[1] - Y, Math.max(value[0], 700) - HACK) : s.shot.angle + value,
         -0.45,
         0.45,
       )
@@ -366,12 +367,13 @@ function stage(kind) {
   }
   if (kind === 'aim') {
     s.call = 'takeout'
+    s.target = { x: 1050, y: 350, label: 'target: shot rock' }
     s.shot = { weight: 1110, spin: 1, angle: line(1110, 1, s.ice, 1050, 350) }
     refresh(s)
     return
   }
   s.call = 'draw'
-  s.shot = { spin: 1, weight: weightFor(735, s.ice), angle: -0.2 }
+  s.shot = { spin: 1, weight: weightFor(735, s.ice), angle: -0.11 }
   release()
   s.hold = true
   while (s.shooter.x < (s.cover ? 715 : 625)) {
@@ -396,6 +398,7 @@ function render() {
   if (s.phase === 'aim' || s.phase === 'plan') {
     if (!s.path) s.path = simulate(s.m.board, s.shot, s.ice, turn(s.m), true).path
     prediction(c, s.path)
+    if (s.target && s.phase === 'aim') { c.save(); c.strokeStyle = '#ffb02e'; c.lineWidth = 3; c.setLineDash([5,5]); c.beginPath(); c.arc(s.target.x, s.target.y, 27, 0, Math.PI*2); c.stroke(); c.setLineDash([]); c.font='800 13px Arial'; c.fillStyle='#12334e'; c.fillText(s.target.label, s.target.x-42, s.target.y-36); c.restore() }
     stone(c, launch(turn(s.m), s.shot, s.ice), s.ai || turn(s.m) ? s.skip.color : coral, s.ice.g, turn(s.m) ? s.skip.emblem : null)
   }
   if (s.dust?.length) dust(c, s.dust)

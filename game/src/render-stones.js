@@ -67,10 +67,10 @@ export function trail(c, points, brush, s, frame, brushPos = null) {
     for (const [x, y] of points) c.lineTo(x, y + dy)
     c.stroke()
   }
-  stripe(0, 60, '#89e0f7')
-  stripe(4, 44, '#1999ce')
-  stripe(0, 34, '#46eeff')
-  stripe(0, 18, '#adffff')
+  stripe(0, 34, '#89e0f7')
+  stripe(3, 24, '#1999ce')
+  stripe(0, 16, '#46eeff')
+  stripe(0, 8, '#adffff')
   for (let i = -16; i <= 16; i += 4) stripe(i, i % 8 ? 1 : 3, '#ffffff')
   const rand = seeded(837)
   for (let i = 0; i < 100; i++) {
@@ -96,6 +96,7 @@ export function trail(c, points, brush, s, frame, brushPos = null) {
   c.restore()
 }
 export function prediction(c, path) {
+  if (path.length > 1) { c.save(); c.strokeStyle = '#ffffffaa'; c.lineWidth = 2; c.beginPath(); path.forEach(([x,y],i)=> i?c.lineTo(x,y):c.moveTo(x,y)); c.stroke(); c.restore() }
   let last = [0, 0]
   for (const p of path) {
     if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 17) continue

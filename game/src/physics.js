@@ -90,10 +90,11 @@ export function simulate(board, shot, ice, team = 0, trace = false) {
   const shooter = launch(team, shot, ice),
     stones = [...board.map((s) => ({ ...s })), shooter],
     path = []
+  let contacted = false
   for (let i = 0; i < 3000; i++) {
     const brush = i < (shot.brushSteps || 0) ? shot.strength : 0
-    const active = step(stones, ice, shooter, brush, null, false, i < (shot.brushSteps || 0) ? shot.bias || 0 : 0)
-    if (trace && !shooter.out) path.push([shooter.x, shooter.y])
+    const active = step(stones, ice, shooter, brush, (a,b)=>{ if(a===shooter||b===shooter) contacted=true }, false, i < (shot.brushSteps || 0) ? shot.bias || 0 : 0)
+    if (trace && !shooter.out && !contacted) path.push([shooter.x, shooter.y])
     if (!active) break
   }
   return { stones, shooter, path }
@@ -126,12 +127,14 @@ export function freezeShot(target, spin, ice) {
 // line bends (drift from the release line), and how long it hangs.
 export function forecast(board, shot, ice, team = 0) {
   const { shooter, path } = simulate(board, shot, ice, team, true)
-  const straightY = Y + Math.tan(shot.angle) * (shooter.x - HACK)
+  const cleanSim = simulate([], shot, ice, team, true) // curl only, no collision deflection
+  const clean = cleanSim.shooter
+  const straightY = Y + Math.tan(shot.angle) * (clean.x - HACK)
   return {
     path,
     stop: shooter,
-    drift: Math.round(shooter.y - straightY),
-    hang: path.length * DT,
+    drift: Math.round(clean.y - straightY),
+    hang: cleanSim.path.length * DT,
     carry: Math.round(Math.hypot(shooter.x - HACK, shooter.y - Y)),
   }
 }

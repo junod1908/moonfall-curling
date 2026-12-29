@@ -70,7 +70,7 @@ export function plan(m, ice, skip, random) {
   const intent = aimText + ' — ' + why + '.'
   const quote = skip.quote
   const error = (1 - skip.accuracy) * (ice.name === skip.homeRink ? 0.8 : 1)
-  shot.angle += (random() - 0.5) * 0.085 * error
-  shot.weight += (random() - 0.5) * 105 * error * ice.g
+  shot.angle += (random() - 0.5) * 0.13 * error
+  shot.weight += (random() - 0.5) * 155 * error * ice.g
   return { call, shot, intent, quote }
 }

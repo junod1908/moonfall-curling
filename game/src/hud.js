@@ -3,7 +3,7 @@ import { skips } from './data-skips.js'
 import { drills } from './data-drills.js'
 import { calls } from './ai-skip.js'
 import { velocity, forecast } from './physics.js'
-import { turn } from './rules.js'
+import { turn, inHouse } from './rules.js'
 const hud = document.querySelector('#hud'),
   controls = document.querySelector('#controls')
 const menu = document.querySelector('#menu'),
@@ -45,7 +45,7 @@ function stats(s) {
   <div class="stat"><small>Hammer</small><div class="value ${hammerShown ? 'blue' : 'red'}"><svg width="43" height="40" viewBox="0 0 40 40"><path transform="rotate(40 20 20)" fill="currentColor" d="M4 4H35V17H24V39H16V17H4Z"/></svg></div></div>
   <div class="stat"><small>Score</small><div class="value"><b class="red">${m.total[0]}</b> <i>–</i> <b class="blue">${m.total[1]}</b></div></div>
   <div class="stat gravity"><div><small>Gravity · ${s.ice.event.name}</small><div class="value">${s.ice.g.toFixed(2)}g</div><small class="carry">carry ×${carryFactor(s.ice.g).toFixed(1)} · curl +${curlBoost(s.ice.g)}%</small></div>
-  <div class="bars">${Array.from({ length: 8 }, (_, i) => `<span style="height:${13 + i * 6}px;background:${i < 9 - Math.min(m.end, 8) ? 'var(--amber)' : ''}"></span>`).join('')}</div></div></div>`
+  <div class="bars">${Array.from({ length: 8 }, (_, i) => `<span style="height:${55 - i * 6}px;background:${i < 9 - Math.min(m.end, 8) ? 'var(--amber)' : ''}"></span>`).join('')}</div></div></div>`
 }
 function consolePanel(s) {
   const { shot, call } = s
@@ -53,9 +53,9 @@ function consolePanel(s) {
     return `
     <div><div class="label">Shot call</div><div class="row calls">${Object.keys(calls)
       .map((k) => btn(k, k.toUpperCase(), call === k ? 'active' : ''))
-      .join('')}</div><small class="intent">${calls[call]} · ${s.ice.event.note}</small></div>
+      .join('')}</div><small class="intent">${calls[call]} · ${s.target?.label || ''} · ${s.ice.event.note}</small></div>
     <div><div class="label">Spin</div><div class="row">${btn('out', '↶ Q', shot.spin < 0 ? 'active' : '')}${btn('in', 'E ↷', shot.spin > 0 ? 'active' : '')}</div><small class="intent">${shot.spin < 0 ? 'Out-turn' : 'In-turn'} · bend ${shot.spin < 0 ? 'up' : 'down'} late</small></div>
-    <div class="weightbox"><div class="label">Launch weight · Earth px <span id="power"></span></div>
+    <div class="weightbox"><div class="label">Launch weight <span id="power"></span></div>
     <input type="range" aria-label="Launch weight in Earth-equivalent pixels" min="40" max="1750" step="1" value="${shot.weight}">
     <div class="ticks"><span>SHORT</span><span>HOUSE</span><span>HIT</span><span>PEEL</span></div>
     <small class="intent" id="forecast"></small></div>
@@ -96,7 +96,7 @@ export function updateMeters(s) {
     if (readout && s.sweepInfo) readout.textContent = s.sweepInfo.text
   }
   if (power && s.shot) {
-    power.textContent = Math.round(s.shot.weight) + ' Earth px · ' + Math.round(velocity(s.shot.weight, s.ice)) + ' px/s release'
+    power.textContent = Math.round(s.shot.weight) + ' · ' + Math.round(velocity(s.shot.weight, s.ice)) + ' px/s'
     controls.querySelector('input').value = s.shot.weight
     const f = forecast(s.m.board, s.shot, s.ice, turn(s.m))
     s.forecast = f
@@ -112,6 +112,8 @@ function table(s) {
     n = Math.max(8, m.end)
   const ends = Array.from({ length: Math.min(n, 10) }, (_, i) => Math.max(0, n - 10) + i)
   const st = m.stats
+  const liveHouse = [0,1].map(t => st.house[t] + (s.phase === 'end' ? 0 : m.board.filter(r => r.team===t && inHouse(r)).length))
+  const liveShots = [0,1].map(t => st.shots[t] + (s.phase==='slide' && s.shooter?.team===t ? 1 : 0))
   const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '—')
   const statRow = (label, fn) =>
     `<div class="mstat"><small>${label}</small><b class="red">${fn(0)}</b><b class="blue">${fn(1)}</b></div>`
@@ -119,8 +121,8 @@ function table(s) {
     ${[0, 1].map((t) => `<tr class="${t ? 'blue' : 'red'}"><td>${t && s.mode === 'ai' ? s.skip.name : team(t)}</td>${ends.map((i) => '<td>' + (m.scores[i]?.[t] ?? '·') + '</td>').join('')}<td>${m.total[t]}</td></tr>`).join('')}
     <tr class="hammerrow"><td>Hammer</td>${ends.map((i) => '<td>' + (m.hammers[i] === undefined ? '·' : m.hammers[i] ? '<span class="blue">◆</span>' : '<span class="red">◆</span>') + '</td>').join('')}<td></td></tr></table>
   <div class="match-stats">
-    ${statRow('Stones thrown', (t) => st.shots[t])}
-    ${statRow('In house at end · cumulative', (t) => st.house[t] + ' · ' + pct(st.house[t], st.shots[t]))}
+    ${statRow('Stones thrown', (t) => liveShots[t])}
+    ${statRow('In house now · cumulative', (t) => liveHouse[t] + ' · ' + pct(liveHouse[t], liveShots[t]))}
     ${statRow('Contact made', (t) => st.hits[t])}
     ${statRow('Stones lost out · cumulative', (t) => st.outs[t])}
     ${statRow('Sweep time', (t) => st.sweep[t].toFixed(1) + 's')}
@@ -168,8 +170,8 @@ function content(s, id) {
       return [
         'How to Play',
         `<p><strong>Aim</strong> on the ice with the pointer or ↑ ↓. The dots predict an unswept shot. Select a call with 1–4, turn with Q / E and tune weight with ← → or the slider (one weight control, no duplicate presets). Drag on the ice to aim — clicking never throws. Press Release or Space to throw. Hold A / D while sweeping with Space to steer the brush.</p>
-    <p><strong>Sweep with intent:</strong> hold on the ice <em>ahead</em> of your moving stone — brush position, timing and side all matter. Centred ahead it carries farther and runs straighter (the readout shows the %); brush left or right of the lane to steer the line that way, or hold A / D with Space. Sweeping early at full speed barely bites; as the stone slows it bends the line most. Release to cool the brush before it overheats.</p>
-    <p><strong>Gravity drops every end</strong> (1.00g → 0.16g): the same launch speed carries up to ×6.3 farther, stones hang longer, regolith dust floats, and curl grows +86% by the last end. Weight is launch energy in Earth pixels: the same weight carries farther every end, so dial it down as gravity falls (a button draw is ~921 at 1.00g, ~147 at 0.16g). The forecast shows stop, bend and hang time before you throw.</p>
+    <p><strong>Sweep with intent:</strong> hold the mouse on the ice <em>ahead</em> of your moving stone and follow it — brush position, timing and side all matter. Centred ahead it carries farther and runs straighter (the readout shows the %); brush left or right of the lane to steer the line that way, or hold A / D with Space. Sweeping early at full speed barely bites; as the stone slows it bends the line most. Release to cool the brush before it overheats.</p>
+    <p><strong>Gravity drops every end</strong> (1.00g → 0.16g): the same launch speed carries up to ×6.3 farther, stones slide longer, regolith dust floats, and curl grows +86% by the last end. Weight is launch power: the same power carries farther every end, so dial it down as gravity falls (a button draw needs about 921 at 1.00g, only about 147 at 0.16g). Sweep steer is measurable: the readout shows curl cut % and carry gain % while you brush. The forecast shows stop, bend and hang time before you throw.</p>
     <p><strong>Score</strong> one per stone touching the house closer than the other side’s best. Hammer throws last and passes to the side that didn’t score. A blank keeps hammer. Ties after eight ends go to extras.</p>
     <p>Clear the second red line fully or hit a stone. Opposing guards in front of the house are protected for five throws. Esc pauses · M toggles sound.</p>`,
         back,
