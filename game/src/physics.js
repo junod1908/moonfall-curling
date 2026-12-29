@@ -16,17 +16,25 @@ export function launch(team, { angle, spin, weight }, ice) {
   const v = velocity(weight, ice)
   return { ...rock(team, HACK, Y), spin, vx: v * Math.cos(angle), vy: v * Math.sin(angle) }
 }
-export function step(stones, ice, brush = null, strength = 0, hit, measure = false) {
+// Sweeping: strength cuts drag and curl; bias (-1..1) is where the brush
+// works across the lane, steering the line toward the brushed side.
+export function step(stones, ice, brush = null, strength = 0, hit, measure = false, bias = 0) {
   let moving = false
   for (const s of stones) {
     const v = speed(s)
     if (s.out || !v) continue
     const sweep = s === brush ? strength : 0
     const next = Math.max(0, v - 210 * ice.g * ice.pebble * (1 - 0.32 * sweep) * DT)
-    const curl = (ice.curl * s.spin * (1 - 0.91 * sweep) * 19 * ice.g ** -0.16) / (1 + v / 260)
+    const curl = (ice.curl * s.spin * (1 - 0.91 * sweep) * 17 * ice.g ** -0.34) / (1 + v / 260)
     const turn = (curl * DT) / Math.max(v, 40)
-    const vx = ((s.vx - s.vy * turn) * next) / v,
+    let vx = ((s.vx - s.vy * turn) * next) / v,
       vy = ((s.vy + s.vx * turn) * next) / v
+    if (sweep && bias) {
+      const steer = (bias * sweep * 7 * DT) / Math.max(v, 60)
+      const px = -vy * steer
+      vx += px
+      vy += vx * steer
+    }
     s.x += ((vx + s.vx) * DT) / 2
     s.y += ((vy + s.vy) * DT) / 2
     s.vx = vx
@@ -81,7 +89,7 @@ export function simulate(board, shot, ice, team = 0, trace = false) {
     path = []
   for (let i = 0; i < 3000; i++) {
     const brush = i < (shot.brushSteps || 0) ? shot.strength : 0
-    const active = step(stones, ice, shooter, brush)
+    const active = step(stones, ice, shooter, brush, null, false, i < (shot.brushSteps || 0) ? shot.bias || 0 : 0)
     if (trace && !shooter.out) path.push([shooter.x, shooter.y])
     if (!active) break
   }
@@ -109,4 +117,18 @@ export function freezeShot(target, spin, ice) {
   }
   weight = Math.round(weight)
   return { weight, angle: line(weight, spin, ice, x, y), spin }
+}
+
+// Quantitative forecast for the aim readout: where it stops, how far the
+// line bends (drift from the release line), and how long it hangs.
+export function forecast(board, shot, ice, team = 0) {
+  const { shooter, path } = simulate(board, shot, ice, team, true)
+  const straightY = Y + Math.tan(shot.angle) * (shooter.x - HACK)
+  return {
+    path,
+    stop: shooter,
+    drift: Math.round(shooter.y - straightY),
+    hang: path.length * DT,
+    carry: Math.round(Math.hypot(shooter.x - HACK, shooter.y - Y)),
+  }
 }

@@ -1,7 +1,7 @@
 import { oval, gradient } from './render-sheet.js'
 import { seeded } from './data-rinks.js'
 export const coral = '#ff4938'
-export function stone(c, s, color, g) {
+export function stone(c, s, color, g, emblem = null) {
   const { x, y } = s
   c.save()
   c.translate(x, y)
@@ -27,9 +27,34 @@ export function stone(c, s, color, g) {
   bar(-1, 7, color)
   bar(-3, 2, '#ffffffe0')
   if (s.team) bar(7, 2, '#ffffffca')
+  if (emblem) {
+    c.fillStyle = '#ffffff'
+    c.strokeStyle = '#ffffff'
+    c.lineWidth = 2
+    c.beginPath()
+    if (emblem === 'ring') c.arc(0, -1, 4.5, 0, Math.PI * 2)
+    else if (emblem === 'diamond') { c.moveTo(0, -6); c.lineTo(5, -1); c.lineTo(0, 4); c.lineTo(-5, -1); c.closePath() }
+    else if (emblem === 'chevron') { c.moveTo(-6, 2); c.lineTo(0, -5); c.lineTo(6, 2) }
+    else if (emblem === 'cross') { c.moveTo(-5, -1); c.lineTo(5, -1); c.moveTo(0, -6); c.lineTo(0, 4) }
+    else if (emblem === 'bolt') { c.moveTo(2, -7); c.lineTo(-4, 0); c.lineTo(0, 0); c.lineTo(-2, 5); c.lineTo(4, -2); c.lineTo(0, -2); c.closePath() }
+    else if (emblem === 'moon') c.arc(1, -1, 5, 0.7, 5.6)
+    else if (emblem === 'star') { for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i * 4 * Math.PI) / 5; c.lineTo(Math.cos(a) * 6, -1 + Math.sin(a) * 6) } c.closePath() }
+    else { c.moveTo(-6, -1); c.lineTo(6, -1) }
+    if (['diamond', 'bolt', 'star'].includes(emblem)) c.fill()
+    else c.stroke()
+  }
   c.restore()
 }
-export function trail(c, points, brush, s, frame) {
+// Regolith dust kicked off the sheet; grains hang and settle slowly at low g.
+export function dust(c, grains) {
+  c.save()
+  for (const d of grains) {
+    const fade = 1 - d.life / d.max
+    oval(c, d.x, d.y, d.r * (1 + d.life * 0.7), d.r * 0.62 * (1 + d.life * 0.7), `rgba(216,198,170,${0.5 * fade})`)
+  }
+  c.restore()
+}
+export function trail(c, points, brush, s, frame, brushPos = null) {
   if (points.length < 2) return
   c.save()
   const first = points[0],
@@ -54,7 +79,9 @@ export function trail(c, points, brush, s, frame) {
     oval(c, x, y + rand() * 64 - 32, r, r, '#ffffffdf')
   }
   if (brush) {
-    c.translate(s.x + 39, s.y + Math.sin(frame * 30) * 21)
+    const bx = brushPos ? brushPos[0] : s.x + 39
+    const by = brushPos ? brushPos[1] : s.y
+    c.translate(bx, by + Math.sin(frame * 30) * 13)
     c.rotate(0.22)
     c.fillStyle = '#12334e'
     c.fillRect(-9, -30, 19, 60)

@@ -1,6 +1,6 @@
 // MOONFALL CURLING — gravity drops every end, from 1.00g to 0.16g on lunar ice.
 // Sweeping carries the stone farther and straightens its line as gravity falls.
-// 8 ends, 128 stones, 12 rival skips, 6 lunar rinks and 24 drills.
+// 8 ends, 128 stones, 16 rival skips x 8 lunar venues (128 matchups), 36 drills.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';

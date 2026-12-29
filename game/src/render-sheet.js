@@ -65,7 +65,34 @@ function earth(c, x, y, r, rand) {
   c.restore()
   c.drawImage(p, x - r, y - r, 2 * r, 2 * r)
 }
-function landscape(c, rand) {
+// Each venue reads differently at a glance: domes, rays, shadow, terraces...
+function landmark(c, rand, ice) {
+  c.save()
+  if (ice.feature === 'ridge') {
+    c.strokeStyle = '#e8f2ff55'; c.lineWidth = 7
+    for (let i = 0; i < 7; i++) { c.beginPath(); c.moveTo(180 + i * 60, 176); c.lineTo(60 + i * 170, 60 + rand() * 40); c.stroke() }
+  } else if (ice.feature === 'shadow') {
+    c.fillStyle = '#01040d99'; c.fillRect(0, 0, 520, 190)
+    c.fillStyle = '#bfe9ff'; c.font = '800 15px Arial'; c.fillText('POLAR SHADOW', 28, 42)
+  } else if (ice.feature === 'crater' || ice.feature === 'shelf') {
+    for (let i = 0; i < 4; i++) {
+      c.beginPath(); c.ellipse(240 + i * 26, 168 - i * 13, 210 - i * 34, 26 - i * 4, 0, Math.PI, Math.PI * 2)
+      c.strokeStyle = i % 2 ? '#9db8d4aa' : '#31455f'; c.lineWidth = 9; c.stroke()
+    }
+  } else if (ice.feature === 'storm') {
+    c.strokeStyle = '#7fb6e866'; c.lineWidth = 10
+    for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(300 + i * 190, 86, 44 + i * 9, 0.4, 4.4); c.stroke() }
+  } else if (ice.feature === 'glow') {
+    const g = gradient(c, 0, 120, 0, 190, '#7dffd400', '#7dffd466')
+    c.fillStyle = g; c.fillRect(0, 110, 1280, 80)
+    oval(c, 330, 150, 150, 20, '#a8ffe955')
+  } else if (ice.feature === 'plain') {
+    c.fillStyle = '#0d1626aa'
+    for (let i = 0; i < 9; i++) oval(c, 90 + i * 140 + rand() * 40, 166, 52, 9, '#0d1626aa')
+  }
+  c.restore()
+}
+function landscape(c, rand, ice) {
   c.fillStyle = gradient(c, 0, 0, 0, 207, '#03091a', '#0a1b38', '#45729a')
   c.fillRect(0, 0, 1280, 720)
   for (let i = 0; i < 650; i++) {
@@ -79,7 +106,9 @@ function landscape(c, rand) {
       c.fillRect(x - 0.45, y - 5, 0.9, 10)
     }
   }
-  earth(c, 1075, 99, 81, rand)
+  const earthR = { shadow: 58, glow: 96, storm: 70 }[ice.feature] || 81
+  earth(c, ice.feature === 'shadow' ? 1120 : 1075, 99, earthR, rand)
+  landmark(c, rand, ice)
   for (let layer = 0; layer < 3; layer++) {
     const base = 157 + layer * 16
     for (let x = -80; x < 1380; x += 38 + rand() * 48) {
@@ -162,7 +191,7 @@ export function sheet(c, ice) {
 }
 function paint(c, ice) {
   const rand = seeded(1027)
-  landscape(c, rand)
+  landscape(c, rand, ice)
   c.fillStyle = '#060e1e'
   c.fillRect(15, 181, 1250, 376)
   c.fillStyle = '#54687b'

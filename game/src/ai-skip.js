@@ -47,8 +47,30 @@ export function plan(m, ice, skip, random) {
       }
     }
   shot ??= { weight, spin: 1, angle: 0 }
+  // Declared intent: what this rival is trying to do to the end, and why.
+  const mine = score(m.board)[1], theirs = score(m.board)[0]
+  const lastStone = m.thrown >= 14, hammerStone = m.hammer === 1 && m.thrown === 15
+  const why = hammerStone
+    ? 'hammer in hand — this one decides the end'
+    : lastStone
+      ? 'no stones left to fix a mistake'
+      : mine > 0
+        ? 'protecting shot rock and the lead'
+        : theirs > 0
+          ? 'chasing your shot rock before it settles'
+          : m.thrown < 4
+            ? 'setting the shape of the end early'
+            : 'building pressure for the hammer'
+  const aimText = {
+    draw: 'DRAW to the button',
+    guard: 'GUARD the line',
+    takeout: 'TAKEOUT your shot rock',
+    freeze: 'FREEZE onto your stone',
+  }[call]
+  const intent = aimText + ' — ' + why + '.'
+  const quote = skip.quote
   const error = (1 - skip.accuracy) * (ice.name === skip.homeRink ? 0.8 : 1)
   shot.angle += (random() - 0.5) * 0.15 * error
   shot.weight += (random() - 0.5) * 168 * error
-  return { call, shot }
+  return { call, shot, intent, quote }
 }

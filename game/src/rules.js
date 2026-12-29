@@ -2,7 +2,18 @@ import { distance, HOUSE, HOG, X, R } from './physics.js'
 export const inHouse = (s) => !s.out && distance(s) <= HOUSE + R
 export const guard = (s) => !s.out && s.x - R > HOG && s.x < X && !inHouse(s)
 export const turn = (m) => (m.thrown % 2 ? m.hammer : 1 - m.hammer)
-export const match = () => ({ end: 1, hammer: 1, thrown: 0, board: [], scores: [], total: [0, 0] })
+export const blankStats = () => ({ shots: [0, 0], house: [0, 0], hits: [0, 0], outs: [0, 0], sweep: [0, 0] })
+export const match = () => ({
+  end: 1, hammer: 1, thrown: 0, board: [], scores: [], hammers: [], total: [0, 0], stats: blankStats(),
+})
+// Record one delivered stone for the per-end table and match statistics.
+export function recordShot(m, shooter) {
+  const t = shooter.team, st = m.stats
+  st.shots[t]++
+  if (shooter.touched) st.hits[t]++
+  if (!shooter.out && inHouse(shooter)) st.house[t]++
+  if (shooter.out) st.outs[t]++
+}
 export function score(board) {
   const sorted = board.filter(inHouse).sort((a, b) => distance(a) - distance(b))
   const points = [0, 0]
@@ -32,6 +43,7 @@ export function settle(m, before, shooter) {
 }
 export function finish(m, points = score(m.board)) {
   m.scores.push(points)
+  m.hammers.push(m.hammer)
   for (let i = 0; i < 2; i++) {
     m.total[i] += points[i]
     if (points[i]) m.hammer = 1 - i

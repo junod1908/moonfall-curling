@@ -16,9 +16,10 @@ export function bind(s, action) {
     return [((e.clientX - r.left) * 1280) / r.width, ((e.clientY - r.top) * 720) / r.height]
   }
   stage.addEventListener('pointermove', (e) => {
-    if (e.target !== canvas || s.stack.length || s.cover || s.phase !== 'aim') return
+    if (e.target !== canvas || s.stack.length || s.cover) return
     const [x, y] = point(e)
-    if (y >= 202 && y <= 526 && x > 160) action('aim', [x, y])
+    if (s.phase === 'slide') action('pointer', [x, y])
+    else if (s.phase === 'aim' && y >= 202 && y <= 526 && x > 160) action('aim', [x, y])
   })
   stage.addEventListener('pointerdown', (e) => {
     unlock()
@@ -26,6 +27,7 @@ export function bind(s, action) {
     if (s.phase === 'slide' && (e.target === canvas || e.target.closest('[data-key=sweep]'))) {
       s.frozen = false
       s.hold = true
+      if (e.target === canvas) action('pointer', point(e))
     }
     if (e.target === canvas && s.phase === 'aim') {
       const [x, y] = point(e)
@@ -40,7 +42,7 @@ export function bind(s, action) {
     if (b) action(b.dataset.key)
   })
   stage.addEventListener('input', (e) => action('weight', +e.target.value))
-  const stop = () => (s.hold = false)
+  const stop = () => { s.hold = false; action('side', 0) }
   window.addEventListener('pointerup', stop)
   window.addEventListener('pointercancel', stop)
   window.addEventListener('blur', () => {
@@ -49,6 +51,7 @@ export function bind(s, action) {
   })
   window.addEventListener('keyup', (e) => {
     if (e.key === ' ') stop()
+    if (['a', 'd'].includes(e.key.toLowerCase())) action('side', 0)
   })
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
@@ -71,6 +74,7 @@ export function bind(s, action) {
       }
       return
     }
+    if ((key === 'a' || key === 'd') && s.phase === 'slide') { action('side', key === 'a' ? -1 : 1); return }
     if (e.repeat && !key.startsWith('arrow')) return
     if (s.cover) {
       if (key === ' ' || key === 'enter') {

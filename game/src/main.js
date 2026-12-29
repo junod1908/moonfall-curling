@@ -1,4 +1,4 @@
-import { ice, seeded } from './data-rinks.js'
+import { ice, seeded, gravity, carryFactor, curlBoost } from './data-rinks.js'
 import { skips } from './data-skips.js'
 import { drills } from './data-drills.js'
 import {
@@ -16,10 +16,10 @@ import {
   simulate,
   distance,
 } from './physics.js'
-import { match, turn, settle, finish, advance } from './rules.js'
+import { match, turn, settle, finish, advance, recordShot } from './rules.js'
 import { plan, calls } from './ai-skip.js'
 import { sheet, oval } from './render-sheet.js'
-import { stone, hero, trail, prediction, coral } from './render-stones.js'
+import { stone, hero, trail, prediction, coral, dust } from './render-stones.js'
 import { refresh, modal, updateMeters } from './hud.js'
 import { mix, tick, clack, chime } from './audio.js'
 import { bind } from './input.js'
@@ -55,6 +55,16 @@ function preset(call) {
 }
 function prepare() {
   s.ice = ice(s.m.end, s.rink)
+  s.nextG = gravity[Math.min(s.m.end, 7)]
+  s.sweepInfo = null
+  s.pointer = null
+  s.sweepSide = 0
+  if (s.m.thrown === 0 && s.mode !== 'drill' && !s.cover) {
+    s.message =
+      'END ' + s.m.end + ' · ' + s.ice.event.name.toUpperCase() + ' — ' + s.ice.g.toFixed(2) +
+      'g · same speed carries ×' + carryFactor(s.ice.g).toFixed(1) + ' · curl +' + curlBoost(s.ice.g) + '%'
+    s.noticeTime = 4.5
+  }
   s.hot = false
   s.path = null
   s.heat = 0
@@ -68,6 +78,8 @@ function prepare() {
     s.phase = 'plan'
     s.timer = 1.4
   } else {
+    s.intent = null
+    s.quote = null
     s.phase = 'aim'
     preset(s.mode === 'drill' ? s.drill.call : 'draw')
     // Advanced drills start on the centre line so the player reads the bend.
@@ -100,6 +112,7 @@ function release() {
   s.shooter = launch(turn(m), s.shot, s.ice)
   m.board.push(s.shooter)
   s.phase = 'slide'
+  s.launchSpeed = speed(s.shooter)
   s.frames = 0
   s.message = ''
   acc = 0
@@ -122,6 +135,7 @@ function end(points) {
 function landed() {
   const target = s.m.board[0]
   s.message = settle(s.m, s.before, s.shooter)
+  recordShot(s.m, s.shooter)
   s.hold = false
   s.brushing = false
   if (s.mode === 'drill') {
@@ -141,15 +155,54 @@ function collision(a, b, power) {
   clack(power)
   if (!s.reduced && power > 65) impact = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, time: 0.29 }
 }
+// Interactive sweeping: brush position ahead of the stone, timing against
+// its speed, and which side of the lane you work decide strength and steer.
+function sweepControl(r) {
+  if (s.ai) return { strength: s.shot.strength, bias: 0 }
+  let quality = 0.72, bias = s.sweepSide * 0.7, lane = 'centred'
+  if (s.pointer) {
+    const dx = s.pointer[0] - r.x, dy = s.pointer[1] - r.y
+    const ahead = Math.exp(-(((dx - 48) / 62) ** 2))
+    const centred = Math.exp(-((dy / 58) ** 2))
+    quality = 0.25 + 0.75 * ahead * (0.45 + 0.55 * centred)
+    bias = Math.max(-0.8, Math.min(0.8, dy / 70))
+    lane = dy < -26 ? 'left of lane — steering left' : dy > 26 ? 'right of lane — steering right' : 'centred ahead'
+    s.brushPos = s.pointer
+  } else s.brushPos = [r.x + 48, r.y + s.sweepSide * 34]
+  const ratio = s.launchSpeed ? speed(r) / s.launchSpeed : 0
+  const timing = ratio > 0.78 ? 0.55 : ratio > 0.3 ? 1 : 0.88
+  const strength = Math.min(1, quality * timing)
+  s.sweepInfo = {
+    text:
+      (strength > 0.82 ? 'PERFECT LANE' : strength > 0.55 ? 'Good brush' : ratio > 0.78 ? 'Too early — barely bites' : 'Off the lane') +
+      ' · ' + lane + ' · straighter −' + Math.round(91 * strength) + '% curl · carry +' +
+      Math.round((1 / (1 - 0.32 * strength) - 1) * 100) + '%',
+  }
+  return { strength, bias }
+}
 function slide() {
   const r = s.shooter
   const want = s.ai ? s.frames < s.shot.brushSteps : s.hold
   s.brushing = !!(want && !s.hot && !r.out && speed(r) > 0)
-  const strength = s.brushing ? (s.ai ? s.shot.strength : 1) : 0
-  s.heat = clamp(s.heat + (s.brushing ? 0.52 : -0.34) * DT * Math.sqrt(s.ice.g), 0, 1)
+  const control = s.brushing ? sweepControl(r) : { strength: 0, bias: 0 }
+  const strength = control.strength
+  if (s.brushing) s.m.stats.sweep[r.team] += DT
+  s.heat = clamp(s.heat + (s.brushing ? 0.52 * (0.5 + strength) : -0.34) * DT * Math.sqrt(s.ice.g), 0, 1)
   if (s.heat === 1) s.hot = true
   if (s.heat < 0.4) s.hot = false
-  const active = step(s.m.board, s.ice, r, strength, collision)
+  const active = step(s.m.board, s.ice, r, strength, collision, false, control.bias)
+  // Regolith dust: kicked up by the stone and brush, hangs longer as g falls.
+  s.dust ??= []
+  if (!r.out && speed(r) > 24) {
+    const rate = (1.25 - s.ice.g) * s.ice.dust * (s.brushing ? 2.2 : 1)
+    if (Math.random() < rate * 0.85)
+      s.dust.push({
+        x: r.x - 14 + Math.random() * 10, y: r.y + (Math.random() - 0.5) * 30,
+        vx: -speed(r) * 0.08 * Math.random(), vy: (Math.random() - 0.7) * 26,
+        life: 0, max: (0.7 + Math.random()) / Math.sqrt(s.ice.g), r: 2 + Math.random() * 5 * (1.3 - s.ice.g),
+      })
+  }
+  if (s.dust.length > 260) s.dust.splice(0, s.dust.length - 260)
   if (s.brushing) {
     const last = s.trail.at(-1)
     if (last && Math.hypot(last[0] - r.x, last[1] - r.y) > 10) s.trail = []
@@ -165,6 +218,8 @@ function action(k, value) {
     refresh(s)
     return
   }
+  if (k === 'pointer') { s.pointer = value; return }
+  if (k === 'side') { s.sweepSide = value; return }
   if (k === 'aim' || k === 'angle' || k === 'weight') {
     if (s.phase !== 'aim') return
     if (k === 'weight') {
@@ -242,7 +297,6 @@ function action(k, value) {
   if (k === 'release') return release()
   if (k in calls) preset(k)
   if (k === 'out' || k === 'in') s.shot.spin = k === 'out' ? -1 : 1
-  if (k.startsWith('w-')) s.shot.weight = weights[k.slice(2)]
   s.path = null
   refresh(s)
 }
@@ -264,6 +318,7 @@ function stage(kind) {
     advance(m)
   }
   m.thrown = 11
+  m.stats = { shots: [30, 29], house: [14, 13], hits: [11, 12], outs: [3, 2], sweep: [18.4, 21.2] }
   m.board = [
     [0, 1000, 312],
     [1, 1099, 405],
@@ -289,6 +344,7 @@ function stage(kind) {
     ].map((a) => rock(...a))
   }
   prepare()
+  s.message = ''
   if (kind === 'score') {
     m.thrown = 16
     m.board.push(rock(0, 1037, 354))
@@ -307,7 +363,10 @@ function stage(kind) {
   s.shot = { spin: 1, weight: 735, angle: -0.065 }
   release()
   s.hold = true
-  while (s.shooter.x < (s.cover ? 715 : 625)) slide()
+  while (s.shooter.x < (s.cover ? 715 : 625)) {
+    s.pointer = [s.shooter.x + 48, s.shooter.y - 6]
+    slide()
+  }
   updateMeters(s)
 }
 let lastFrame
@@ -326,10 +385,27 @@ function render() {
   if (s.phase === 'aim' || s.phase === 'plan') {
     if (!s.path) s.path = simulate(s.m.board, s.shot, s.ice, turn(s.m), true).path
     prediction(c, s.path)
-    stone(c, launch(turn(s.m), s.shot, s.ice), s.ai || turn(s.m) ? s.skip.color : coral, s.ice.g)
+    stone(c, launch(turn(s.m), s.shot, s.ice), s.ai || turn(s.m) ? s.skip.color : coral, s.ice.g, turn(s.m) ? s.skip.emblem : null)
   }
-  if (s.phase === 'slide') trail(c, s.trail, s.brushing, s.shooter, s.frozen ? 0 : elapsed)
-  for (const r of s.m.board) if (!r.out) stone(c, r, r.team ? s.skip.color : coral, s.ice.g)
+  if (s.dust?.length) dust(c, s.dust)
+  if (s.phase === 'slide') {
+    trail(c, s.trail, s.brushing, s.shooter, s.frozen ? 0 : elapsed, s.brushPos)
+    if (!s.ai && !s.cover && !s.shooter.out) {
+      c.save()
+      c.beginPath()
+      c.ellipse(s.shooter.x + 48, s.shooter.y, 46, 34, 0, 0, Math.PI * 2)
+      c.setLineDash([6, 6])
+      c.strokeStyle = s.brushing ? '#ffb02e' : '#ffffff88'
+      c.lineWidth = 2.5
+      c.stroke()
+      c.setLineDash([])
+      c.font = '800 13px Arial'
+      c.fillStyle = '#12334e'
+      c.fillText('SWEEP LANE', s.shooter.x + 8, s.shooter.y - 44)
+      c.restore()
+    }
+  }
+  for (const r of s.m.board) if (!r.out) stone(c, r, r.team ? s.skip.color : coral, s.ice.g, r.team ? s.skip.emblem : null)
   if (s.mode === 'drill' && s.phase === 'aim') {
     const t = s.m.board[0]
     c.beginPath()
@@ -365,6 +441,10 @@ function frame(now) {
     if (s.message && (s.noticeTime -= dt) <= 0) {
       s.message = ''
       refresh(s)
+    }
+    if (s.dust?.length) {
+      for (const d of s.dust) { d.life += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 30 * s.ice.g * dt }
+      s.dust = s.dust.filter((d) => d.life < d.max)
     }
     if (s.phase === 'plan' && (s.timer -= dt) <= 0) release()
     if (s.phase === 'slide') {
