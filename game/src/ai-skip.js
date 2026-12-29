@@ -1,0 +1,54 @@
+import { X, Y, HACK, weights, distance, line, simulate } from './physics.js'
+import { score, guard, settle } from './rules.js'
+export const calls = {
+  draw: 'finding the button',
+  guard: 'protecting the line',
+  takeout: 'removing shot rock',
+  freeze: 'nestling against stone',
+}
+export function plan(m, ice, skip, random) {
+  const rival = m.board
+    .filter((s) => !s.team && !(m.thrown < 5 && guard(s)))
+    .sort((a, b) => distance(a) - distance(b))[0]
+  const ahead = score(m.board)[1] > 0
+  const choices = {
+    draw: 1,
+    guard: m.thrown >= 14 ? 0 : ahead ? 2 : m.thrown < 4 ? 0.8 : 0.15,
+    takeout: rival ? skip.aggression * (ahead ? 1 : 4) : 0,
+    freeze: rival ? 0.95 - skip.aggression * 0.6 : 0,
+  }
+  choices[skip.preferred] *= 2.3
+  let roll = random() * Object.values(choices).reduce((a, b) => a + b)
+  const call = Object.keys(choices).find((k) => (roll -= choices[k]) <= 0) || 'draw'
+  const x = call === 'guard' ? 788 : call === 'draw' ? X : rival.x - (call === 'freeze' ? 38 : 0)
+  const y = call === 'guard' ? Y + (random() - 0.5) * 140 : call === 'draw' ? Y : rival.y
+  const weight = call === 'takeout' ? weights.takeout : Math.hypot(x - HACK, y - Y)
+  const brushSteps = Math.round((60 * skip.sweep) / Math.sqrt(ice.g))
+  let best = -Infinity,
+    shot
+  for (const spin of [-1, 1])
+    for (const delta of [-35, 0, 31]) {
+      const w = weight * (1 - 0.085 * skip.sweep ** 2) + delta
+      const aim = line(w, spin, ice, x, y, brushSteps, skip.sweep)
+      for (const offset of [-0.075, -0.033, -0.011, 0, 0.011, 0.033, 0.075]) {
+        const candidate = { angle: aim + offset, weight: w, spin, brushSteps, strength: skip.sweep }
+        const { stones, shooter } = simulate(m.board, candidate, ice, 1)
+        const test = { ...m, board: stones }
+        if (settle(test, m.board, shooter).startsWith('Free')) continue
+        const [them, us] = score(test.board)
+        let value = (us - them) * 88 - (shooter.out ? 230 : distance(shooter, { x, y })) * 0.5
+        if (call === 'takeout' && stones[m.board.indexOf(rival)].out) value += 140
+        if (call === 'guard' && guard(shooter)) value += 132
+        if (call === 'freeze') value -= distance(stones[m.board.indexOf(rival)], rival)
+        if (value > best) {
+          best = value
+          shot = candidate
+        }
+      }
+    }
+  shot ??= { weight, spin: 1, angle: 0 }
+  const error = (1 - skip.accuracy) * (ice.name === skip.homeRink ? 0.8 : 1)
+  shot.angle += (random() - 0.5) * 0.15 * error
+  shot.weight += (random() - 0.5) * 168 * error
+  return { call, shot }
+}

@@ -1,0 +1,109 @@
+import { unlock } from './audio.js'
+export function bind(s, action) {
+  const stage = document.querySelector('main'),
+    canvas = document.querySelector('canvas')
+  function resize() {
+    const scale = Math.min(innerWidth / 1280, innerHeight / 720)
+    stage.style.transform = 'translate(-50%,-50%) scale(' + scale + ')'
+    canvas.width = Math.round(1280 * devicePixelRatio * scale)
+    canvas.height = Math.round(720 * devicePixelRatio * scale)
+    canvas.getContext('2d').setTransform(canvas.width / 1280, 0, 0, canvas.height / 720, 0, 0)
+  }
+  resize()
+  window.addEventListener('resize', resize)
+  function point(e) {
+    const r = canvas.getBoundingClientRect()
+    return [((e.clientX - r.left) * 1280) / r.width, ((e.clientY - r.top) * 720) / r.height]
+  }
+  stage.addEventListener('pointermove', (e) => {
+    if (e.target !== canvas || s.stack.length || s.cover || s.phase !== 'aim') return
+    const [x, y] = point(e)
+    if (y >= 202 && y <= 526 && x > 160) action('aim', [x, y])
+  })
+  stage.addEventListener('pointerdown', (e) => {
+    unlock()
+    if (s.stack.length || s.cover || e.button !== 0) return
+    if (s.phase === 'slide' && (e.target === canvas || e.target.closest('[data-key=sweep]'))) {
+      s.frozen = false
+      s.hold = true
+    }
+    if (e.target === canvas && s.phase === 'aim') {
+      const [x, y] = point(e)
+      if (y >= 202 && y <= 526 && x > 160) {
+        action('aim', [x, y])
+        action('release')
+      }
+    }
+  })
+  stage.addEventListener('click', (e) => {
+    const b = e.target.closest('button')
+    if (b) action(b.dataset.key)
+  })
+  stage.addEventListener('input', (e) => action('weight', +e.target.value))
+  const stop = () => (s.hold = false)
+  window.addEventListener('pointerup', stop)
+  window.addEventListener('pointercancel', stop)
+  window.addEventListener('blur', () => {
+    stop()
+    if (!s.cover && !s.stack.length) action('pause')
+  })
+  window.addEventListener('keyup', (e) => {
+    if (e.key === ' ') stop()
+  })
+  window.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    unlock()
+    const key = e.key.toLowerCase()
+    if (key === 'm') {
+      action('mute')
+      return
+    }
+    if (key === 'escape') {
+      action(s.stack.length ? 'back' : 'pause')
+      return
+    }
+    if (s.stack.length) {
+      if (key === 'tab' || key.startsWith('arrow')) {
+        e.preventDefault()
+        const list = [...document.querySelectorAll('#menu button')]
+        const d = e.shiftKey || ['arrowup', 'arrowleft'].includes(key) ? -1 : 1
+        list[(list.indexOf(document.activeElement) + d + list.length) % list.length].focus()
+      }
+      return
+    }
+    if (e.repeat && !key.startsWith('arrow')) return
+    if (s.cover) {
+      if (key === ' ' || key === 'enter') {
+        e.preventDefault()
+        action('play')
+      }
+      return
+    }
+    if (key === ' ') {
+      e.preventDefault()
+      if (s.phase === 'slide') {
+        s.frozen = false
+        s.hold = true
+      } else action('release')
+      return
+    }
+    if (key.startsWith('arrow')) {
+      e.preventDefault()
+      const sign = key === 'arrowleft' || key === 'arrowup' ? -1 : 1
+      if (key === 'arrowleft' || key === 'arrowright')
+        action('weight', s.shot.weight + sign * (e.shiftKey ? 20 : 3))
+      else action('angle', sign * (e.shiftKey ? 0.012 : 0.002))
+    }
+    const command = {
+      q: 'out',
+      e: 'in',
+      1: 'draw',
+      2: 'guard',
+      3: 'takeout',
+      4: 'freeze',
+      h: 'help',
+      p: 'pause',
+    }[key]
+    if (command) action(command)
+  })
+}
