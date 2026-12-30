@@ -4,6 +4,8 @@
 [![rank](https://make.fun/badge/best-curling-game-20261228-2125/junod1908/moonfall-curling/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
 [![reward](https://make.fun/badge/best-curling-game-20261228-2125/junod1908/moonfall-curling/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
 
+**Play it here: [junod1908.github.io/moonfall-curling/game](https://junod1908.github.io/moonfall-curling/game/)** — the make.fun entry page shows cover and screenshots only, so this link is the playable game. How to play is in the game (**?** button) and summarised below.
+
 **Gravity drops every end.** Start at 1.00g and finish at 0.16g. The same release speed sends a stone farther as gravity falls. Curl grows stronger as the stone slows. Pick a line through the guards, then spend brush heat to carry farther and straighten the finish.
 
 ## Play
@@ -25,7 +27,7 @@ Choose **Play** for the skip ladder, two-player hotseat, or drills. Sixteen riva
 | Pause, help, sound | Top-right controls | Esc or P, H, M |
 | Navigate menus | Click a button | Tab or arrows, Enter, Esc |
 
-Hold Shift for larger aim and weight adjustments. The dots show the unswept path, including collisions, and the forecast under the slider states the stop point, bend in pixels and hang time before you throw. Calls set a starting line and speed; there is exactly one weight control — the slider — so no duplicate presets fight the call buttons. Change turn before selecting a call to line it up from the other side.
+Hold Shift for larger aim and weight adjustments. The dots show the first part of the unswept line; reading the finish is your skill. The forecast under the slider states the approximate stop relative to the button, bend in pixels and hang time before you throw. Calls set a starting line and speed; there is exactly one weight control — the slider — so no duplicate presets fight the call buttons. Change turn before selecting a call to line it up from the other side.
 
 A guard stops short of the rings. Draw into the house, freeze against a rock to make it harder to remove, or throw a takeout through the target. Sweep only your moving shooter, and sweep with intent: move the mouse with the stone inside the dashed lane (holding sweeps at full strength); brush centred ahead to carry farther and run straighter, brush left or right of the lane to steer the line that way — the readout names the steering direction and the curl/carry percentages while you brush. Timing matters — brushing at full speed barely bites, brushing as the stone slows bends the line most, and the live readout states the straightening and carry percentages. Release to restore full drag and cool the brush. Overheating locks the broom until it cools below 40%.
 

@@ -96,6 +96,9 @@ export function trail(c, points, brush, s, frame, brushPos = null) {
   c.restore()
 }
 export function prediction(c, path) {
+  // Repair5: dots show the first 60% of the unswept line only — reading the
+  // finish is the player's skill, not a solved stop point.
+  path = path.slice(0, Math.max(2, Math.floor(path.length * 0.6)))
   if (path.length > 1) { c.save(); c.strokeStyle = '#ffffffaa'; c.lineWidth = 2; c.beginPath(); path.forEach(([x,y],i)=> i?c.lineTo(x,y):c.moveTo(x,y)); c.stroke(); c.restore() }
   let last = [0, 0]
   for (const p of path) {
@@ -104,13 +107,7 @@ export function prediction(c, path) {
     oval(c, ...p, 3.7, 3.7, '#172c4b')
     last = p
   }
-  if (path.length) {
-    const p = path.at(-1)
-    oval(c, ...p, 18, 18, '#ff5c3955')
-    c.lineWidth = 3
-    c.strokeStyle = '#172c4b'
-    c.stroke()
-  }
+  // no stop ring: where it finishes is read, not given
 }
 let granite
 export function hero(c) {

@@ -101,10 +101,14 @@ export function updateMeters(s) {
     const f = forecast(s.m.board, s.shot, s.ice, turn(s.m))
     s.forecast = f
     const el = document.querySelector('#forecast')
-    if (el)
+    if (el) {
+      const past = Math.round(f.stop.x - 1040) // px past the button (house centre)
       el.textContent =
-        'Aim ' + (s.shot.angle * 57.3).toFixed(1) + '° · unswept stops x=' + Math.round(f.stop.x) + ' · bend ' + Math.abs(f.drift) + 'px · hangs ' +
-        f.hang.toFixed(1) + 's · this weight carries ×' + carryFactor(s.ice.g).toFixed(1) + ' vs Earth'
+        'Aim ' + (s.shot.angle * 57.3).toFixed(1) + '° · unswept stop ≈ ' +
+        (Math.abs(past) <= 20 ? 'on the button' : Math.abs(past) + 'px ' + (past > 0 ? 'past' : 'short of') + ' the button') +
+        ' · bend ' + Math.abs(f.drift) + 'px · hangs ' + f.hang.toFixed(1) + 's · carries ×' +
+        carryFactor(s.ice.g).toFixed(1) + ' vs Earth'
+    }
   }
 }
 function table(s) {
@@ -126,7 +130,7 @@ function table(s) {
     ${statRow('In house now', (t) => m.board.filter((r) => r.team === t && inHouse(r)).length)}
     ${statRow('Contact made', (t) => st.hits[t])}
     ${statRow('Stones lost out (total)', (t) => st.outs[t])}
-    ${statRow('Sweep time', (t) => st.sweep[t].toFixed(1) + 's')}
+    ${statRow('Sweep time (match)', (t) => st.sweep[t].toFixed(1) + 's')}
   </div>`
 }
 function content(s, id) {
@@ -170,7 +174,7 @@ function content(s, id) {
     case 'help':
       return [
         'How to Play',
-        `<p><strong>Aim</strong> on the ice with the pointer or ↑ ↓. The dots predict an unswept shot. Select a call with 1–4, turn with Q / E and tune weight with ← → or the slider (one weight control, no duplicate presets). Drag on the ice to aim — clicking never throws. Press Release or Space to throw. Hold A / D while sweeping with Space to steer the brush.</p>
+        `<p><strong>Aim</strong> on the ice with the pointer or ↑ ↓. The dots show the first part of the unswept line — reading the finish is your skill. Select a call with 1–4, turn with Q / E and tune weight with ← → or the slider (one weight control, no duplicate presets). Drag on the ice to aim — clicking never throws. Press Release or Space to throw. Hold A / D while sweeping with Space to steer the brush.</p>
     <p><strong>Sweep with intent:</strong> move the mouse with your moving stone inside the dashed lane (holding sweeps at full strength) — brush position, timing and side all matter. Centred ahead it carries farther and runs straighter (the readout shows the %); brush left or right of the lane to steer the line that way, or hold A / D with Space. Sweeping early at full speed barely bites; as the stone slows it bends the line most. Release to cool the brush before it overheats.</p>
     <p><strong>Gravity drops every end</strong> (1.00g → 0.16g): the same launch speed carries up to ×6.3 farther, stones slide longer, regolith dust floats, and curl grows +86% by the last end. Weight is launch power: the same power carries farther every end, so dial it down as gravity falls (a button draw needs about 921 at 1.00g, only about 147 at 0.16g). Sweep steer is measurable: the readout shows curl cut % and carry gain % while you brush. The forecast shows stop, bend and hang time before you throw.</p>
     <p><strong>Play the gravity:</strong> early ends reward honest draw weight and guards. As g falls, shave weight every end, aim wider to allow the late curl, prefer freeze over force, and sweep late on the side you want the line to bend toward. The end banner states the tactic for that gravity.</p>

@@ -4,13 +4,13 @@ import { rinks } from './data-rinks.js'
 // and the call their temperament reaches for first.
 // name, accuracy, aggression, sweep, preferred, color, home, epithet, trait, quote, emblem
 export const skips = [
-  ['Nova Reid', 0.3, 0.4, 0.55, 'draw', '#40baff', 0, 'The Cartographer', 'Maps every line twice', 'Draw me a map to the button.', 'ring'],
-  ['Lio Chen', 0.35, 0.39, 0.42, 'guard', '#36dbcf', 3, 'The Locksmith', 'Guards first, questions later', 'Nothing enters without my key.', 'bar'],
-  ['Mae Vega', 0.4, 0.63, 0.37, 'takeout', '#ae98ff', 1, 'The Quarrywoman', 'Hits like a dropped girder', 'That rock is coming out.', 'bolt'],
-  ['Oren Park', 0.45, 0.34, 0.58, 'freeze', '#65cdfa', 2, 'The Glazier', 'Freezes stones glass to glass', 'Softly. Let it kiss.', 'diamond'],
-  ['Aya Holt', 0.5, 0.52, 0.53, 'guard', '#62eab1', 4, 'The Shepherd', 'Herds guards into a fence', 'Stay behind the fence, little one.', 'chevron'],
-  ['Pax Snow', 0.55, 0.75, 0.46, 'takeout', '#ffce51', 5, 'The Avalanche', 'Peels first, apologises never', 'Clear the whole slope.', 'star'],
-  ['Mira Bell', 0.6, 0.46, 0.69, 'draw', '#78bcff', 2, 'The Astronomer', 'Draws by starlight and patience', 'The button is just a small moon.', 'moon'],
+  ['Nova Reid', 0.44, 0.4, 0.62, 'draw', '#40baff', 0, 'The Cartographer', 'Maps every line twice', 'Draw me a map to the button.', 'ring'],
+  ['Lio Chen', 0.47, 0.39, 0.42, 'guard', '#36dbcf', 3, 'The Locksmith', 'Guards first, questions later', 'Nothing enters without my key.', 'bar'],
+  ['Mae Vega', 0.5, 0.63, 0.37, 'takeout', '#ae98ff', 1, 'The Quarrywoman', 'Hits like a dropped girder', 'That rock is coming out.', 'bolt'],
+  ['Oren Park', 0.53, 0.34, 0.58, 'freeze', '#65cdfa', 2, 'The Glazier', 'Freezes stones glass to glass', 'Softly. Let it kiss.', 'diamond'],
+  ['Aya Holt', 0.56, 0.52, 0.53, 'guard', '#62eab1', 4, 'The Shepherd', 'Herds guards into a fence', 'Stay behind the fence, little one.', 'chevron'],
+  ['Pax Snow', 0.59, 0.75, 0.46, 'takeout', '#ffce51', 5, 'The Avalanche', 'Peels first, apologises never', 'Clear the whole slope.', 'star'],
+  ['Mira Bell', 0.63, 0.46, 0.69, 'draw', '#78bcff', 2, 'The Astronomer', 'Draws by starlight and patience', 'The button is just a small moon.', 'moon'],
   ['Ren Okafor', 0.66, 0.56, 0.73, 'freeze', '#d6a1ff', 0, 'The Surgeon', 'Freezes with a scalpel touch', 'No blood. Just contact.', 'cross'],
   ['Tess Ray', 0.71, 0.72, 0.68, 'guard', '#4bdfef', 6, 'The Dustkeeper', 'Reads regolith like weather', 'The dust tells me where it stops.', 'ring'],
   ['Niko Cruz', 0.76, 0.85, 0.79, 'takeout', '#7dc1ff', 1, 'The Meteor', 'Arrives loud, leaves craters', 'Incoming. Duck.', 'bolt'],

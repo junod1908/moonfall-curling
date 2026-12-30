@@ -56,7 +56,7 @@ canvas {
 }
 #hud { z-index: 10; }
 #controls { z-index: 11; }
-#menu { z-index: 20; }
+#menu { z-index: 40; } /* dialog (PAUSED) above the notice banner */
 button,
 input,
 .dialog,

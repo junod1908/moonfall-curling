@@ -23,7 +23,7 @@ export function plan(m, ice, skip, random) {
   const x = call === 'guard' ? 788 : call === 'draw' ? X : rival.x - (call === 'freeze' ? 38 : 0)
   const y = call === 'guard' ? Y + (random() - 0.5) * 140 : call === 'draw' ? Y : rival.y
   const weight = weightFor(call === 'takeout' ? weights.takeout : Math.hypot(x - HACK, y - Y), ice)
-  const brushSteps = Math.round((60 * skip.sweep * (0.45 + 0.55 * skip.accuracy)) / Math.sqrt(ice.g))
+  const brushSteps = Math.round((150 * skip.sweep * (0.45 + 0.55 * skip.accuracy)) / Math.sqrt(ice.g)) // visible brushing, recorded in sweep stats
   let best = -Infinity,
     shot
   for (const spin of [-1, 1])
@@ -40,7 +40,7 @@ export function plan(m, ice, skip, random) {
         // by inaccuracy, so the search itself picks suboptimal lines (the
         // old perfect search made the 45% rival play like a solver).
         let value = (us - them) * 88 - (shooter.out ? 230 : distance(shooter, { x, y })) * 0.5
-        value += (random() - 0.5) * 560 * (1 - skip.accuracy) ** 1.5
+        value += (random() - 0.5) * 380 * (1 - skip.accuracy) ** 1.5
         if (call === 'takeout' && stones[m.board.indexOf(rival)].out) value += 140
         if (call === 'guard' && guard(shooter)) value += 132
         if (call === 'freeze') value -= distance(stones[m.board.indexOf(rival)], rival)
@@ -75,8 +75,8 @@ export function plan(m, ice, skip, random) {
   const quote = skip.quote
   // Low gravity punishes the rival too: delivery error grows as g falls,
   // most for weak skips, instead of the AI staying solver-precise at 0.16g.
-  const error = (1 - skip.accuracy) * (ice.name === skip.homeRink ? 0.85 : 1) * (1 + (1 - ice.g) * 0.9 * (1 - skip.accuracy))
-  shot.angle += (random() - 0.5) * 0.30 * error
-  shot.weight += (random() - 0.5) * 330 * error * ice.g
+  const error = (1 - skip.accuracy) * (ice.name === skip.homeRink ? 0.85 : 1) * (1 + (1 - ice.g) * 0.3 * (1 - skip.accuracy)) // low-g punishes, not decides
+  shot.angle += (random() - 0.5) * 0.20 * error
+  shot.weight += (random() - 0.5) * 220 * error * ice.g
   return { call, shot, intent, quote }
 }

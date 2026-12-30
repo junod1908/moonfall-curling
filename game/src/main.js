@@ -56,7 +56,7 @@ function preset(call) {
       ? freezeShot(target, spin, s.ice)
       : call === 'takeout'
         ? { weight, spin, angle: line(weight, spin, s.ice, x, y) }
-        : solveWeight(weights[call] ?? 880, spin, s.ice, x, y)
+        : { weight, spin, angle: line(weight, spin, s.ice, x, y) } // call = starting line; tuning weight to gravity is the skill
   // Search nearby lines/weights for one that actually reaches the called
   // stone; if the cluster blocks every line, say so instead of pretending.
   let blocked = false
@@ -213,7 +213,7 @@ function slide() {
   const control = s.brushing ? sweepControl(r) : { strength: 0, bias: 0 }
   const strength = control.strength
   if (s.brushing && strength > 0) s.m.stats.sweep[r.team] += DT
-  s.heat = clamp(s.heat + (s.brushing && strength > 0 ? 0.52 * (0.5 + strength) : -0.34) * DT * Math.sqrt(s.ice.g), 0, 1)
+  s.heat = clamp(s.heat + (s.brushing && strength > 0 ? (s.ai ? 0.2 : 0.52) * (0.5 + strength) : -0.34) * DT * Math.sqrt(s.ice.g), 0, 1)
   if (s.heat === 1) s.hot = true
   if (s.heat < 0.4) s.hot = false
   const active = step(s.m.board, s.ice, r, strength, collision, false, control.bias)
@@ -484,7 +484,7 @@ function frame(now) {
     }
     if (s.phase === 'plan' && (s.timer -= dt) <= 0) release()
     if (s.phase === 'slide') {
-      acc += (dt * 1.17) / Math.sqrt(s.ice.g)
+      acc += ((dt * 1.17) / Math.sqrt(s.ice.g)) * (Math.max(0, ...s.m.board.filter((r) => !r.out).map(speed)) < 60 ? 3 : 1) // fast-forward the slow tail
       while (acc >= DT && s.phase === 'slide') {
         slide()
         acc -= DT

@@ -27,7 +27,9 @@ export function bind(s, action) {
     if (s.phase === 'slide' && !e.target.closest('[data-key=pause],[data-key=help],[data-key=mute]')) {
       s.frozen = false
       s.hold = true
-      action('pointer', point(e))
+      // The big SWEEP button holds a centred brush; its own screen position
+      // is far from the lane and must not read as off-lane brushing.
+      action('pointer', e.target.closest('[data-key=sweep]') ? null : point(e))
     }
     if (e.target === canvas && s.phase === 'aim') {
       const [x, y] = point(e)
