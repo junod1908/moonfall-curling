@@ -3,6 +3,7 @@ import { gravity, rinks, ice, seeded } from '../game/src/data-rinks.js'
 import { skips } from '../game/src/data-skips.js'
 import { drills } from '../game/src/data-drills.js'
 import {
+  drawPreset, compareThrow,
   rock,
   line,
   simulate,
@@ -16,7 +17,8 @@ import {
   weightFor,
   solveWeight,
 } from '../game/src/physics.js'
-import { score, match, turn, advance, settle, finish, inHouse } from '../game/src/rules.js'
+import { moveBrush, clearSweep, sweepControl } from '../game/src/input.js'
+import { forecastLabel, score, match, turn, advance, settle, finish, inHouse } from '../game/src/rules.js'
 import { plan } from '../game/src/ai-skip.js'
 
 assert.deepEqual([gravity.length, skips.length, rinks.length, drills.length], [8, 16, 8, 36])
@@ -34,6 +36,92 @@ assert(inHouse(s) && !speed(s) && low.out && low.x > 1200)
 console.log(
   'Same launch speed · 1.00g rests at x=' + s.x.toFixed(1) + ' · 0.16g out at x=' + low.x.toFixed(1),
 )
+const errors = []
+const matrix = rinks.map(({ name }, i) => {
+  const [earth, moon] = compareThrow(ice(1, i), ice(8, i))
+  assert(inHouse(earth.shooter) && !speed(earth.shooter) && moon.shooter.out, name)
+  const row = { venue: name }
+  for (const [j, g] of gravity.entries()) {
+    const surface = ice(j + 1, i)
+    row[g.toFixed(2)] = [-1, 1].map((spin) => {
+      const { shooter } = simulate([], drawPreset(surface, spin), surface)
+      const error = distance(shooter)
+      assert(inHouse(shooter) && !speed(shooter) && error < 81, name + ' ' + g + 'g spin ' + spin)
+      errors.push(error)
+      return error.toFixed(1)
+    }).join('/')
+  }
+  return row
+})
+console.log('UI Draw radial px, out-turn/in-turn')
+console.table(matrix)
+console.log('Draw mean/max', errors.reduce((a,b) => a+b, 0)/errors.length, Math.max(...errors))
+assert.equal(errors.length, 128)
+const fresh = match()
+function labelAt(dx, dy) {
+  const stop = rock(0, X + dx, Y + dy)
+  return forecastLabel(fresh, { stop, stones: [stop] })
+}
+assert.equal(labelAt(6, 8), 'on the button')
+assert.equal(labelAt(0, 100), '100px from button · below')
+assert.equal(labelAt(-30, -40), '50px from button · short ↖')
+assert.notEqual(labelAt(8, 8), 'on the button')
+assert.equal(forecastLabel(fresh, forecast([], draw, ice(8))), 'OUT')
+const hog = forecast([], { ...draw, weight: 40 }, sheet)
+for (let i = 0; i < 2; i++) assert.match(forecastLabel(fresh, hog), /^SHORT/)
+const protectedGuard = { ...rock(1, 767, Y), touched: true }
+const preview = { ...match(), board: [protectedGuard], thrown: 4 }
+const before = structuredClone(preview)
+const hit = forecast(preview.board, { ...draw, weight: 1600 }, sheet)
+assert.match(forecastLabel(preview, hit), /^RESTORED/)
+assert.doesNotMatch(forecastLabel({ ...preview, thrown: 5 }, hit), /^RESTORED/)
+assert.deepEqual(preview, before)
+assert(!hog.stop.out)
+assert(!simulate(preview.board, { ...draw, weight: 40 }, sheet).stones[0].touched)
+console.log('Radial forecast, hog, out and free guard preview pass')
+
+const input = {}, moving = rock(0, 400, Y)
+clearSweep(input)
+const control = () => sweepControl(input, moving, 0.5)
+const move = (buttons, x, y) => moveBrush(input, { buttons, pointerId: 1 }, () => [x, y])
+const noSweep = () => {
+  assert.equal(control().strength, 0)
+  assert.equal(control().bias, 0)
+}
+move(0, 448, Y)
+noSweep()
+input.press = { id: 1, point: [448, Y] }
+assert.equal(control().strength, 1)
+move(1, 480, Y)
+assert(control().strength > 0 && control().strength < 1)
+for (const point of [[399, Y], [900, Y], [448, Y + 40]]) {
+  move(1, ...point)
+  noSweep()
+}
+move(1, 448, Y - 24)
+assert(control().bias < 0)
+move(0, 448, Y)
+move(0, 448, Y)
+noSweep()
+input.press = { id: 1, point: null }
+move(1, 10, 700)
+assert.deepEqual(control(), { strength: 0.72, bias: 0 })
+clearSweep(input)
+input.keys.add('a')
+assert(control().bias < 0 && control().strength > 0)
+input.keys.clear()
+input.keys.add(' ')
+input.keys.add('d')
+assert(control().bias > 0)
+input.keys.delete('d')
+assert.equal(control().bias, 0)
+input.hot = true
+noSweep()
+clearSweep(input)
+input.hot = false
+noSweep()
+console.log('Hover, release, lane, button drift, steering and heat lock pass')
+
 const swept = simulate([], { ...draw, brushSteps: 40, strength: 1 }, sheet).shooter
 assert(swept.x > s.x && swept.y < s.y)
 for (let i = 0; i < 8; i++)
@@ -131,6 +219,17 @@ console.log('0.16g hang ' + lowF.hang.toFixed(1) + 's vs 1.00g ' + earthF.hang.t
   Math.round(steerR.stop.y - steerL.stop.y) + 'px')
 const intentPlan = plan(match(), sheet, skips[15], seeded(7))
 assert(intentPlan.intent && intentPlan.quote === skips[15].quote)
+for (const [i, skip] of skips.entries()) {
+  for (const end of [1, 8]) {
+    const surface = ice(end, skip.home)
+    const state = { ...match(), end, thrown: 1, board: [rock(0, X, Y)] }
+    const { shot } = plan(state, surface, skip, seeded(400 + i))
+    assert(Number.isFinite(shot.angle) && shot.weight > 0)
+    const { stones } = simulate(state.board, shot, surface, 1)
+    assert(stones.every(r => Number.isFinite(distance(r)) && (r.out || !speed(r))))
+  }
+}
+console.log('All 16 home rivals settle at both gravity extremes')
 console.log('AI declares intent: ' + intentPlan.intent)
 
 // Gravity is felt on the slider: same weight flies out at 0.16g, scaled weight draws.

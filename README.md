@@ -1,4 +1,4 @@
-# MOONFALL CURLING — gravity drops every end 1.00g to 0.16g: 8 ends, 128 stones, 16 rival skips × 8 lunar venues, 36 drills, sweep to steer on lunar ice
+# MOONFALL CURLING — Same throw, two gravities: gravity drops every end 1.00g to 0.16g, sweep to steer, 8 ends x 16 throws = 128, 16 rival skips x 8 lunar venues, 36 drills
 
 [![make.fun · best-curling-game-20261228-2125](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
 [![rank](https://make.fun/badge/best-curling-game-20261228-2125/junod1908/moonfall-curling/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
@@ -6,13 +6,13 @@
 
 **Play it here: [junod1908.github.io/moonfall-curling/game](https://junod1908.github.io/moonfall-curling/game/)** — the make.fun entry page shows cover and screenshots only, so this link is the playable game. How to play is in the game (**?** button) and summarised below.
 
-**Gravity drops every end.** Start at 1.00g and finish at 0.16g. The same release speed sends a stone farther as gravity falls. Curl grows stronger as the stone slows. Pick a line through the guards, then spend brush heat to carry farther and straighten the finish.
+**Same throw, two gravities.** Watch the solid line stop in the house at 1.00g and the dashed line run out at 0.16g. Before the first match throw, the two lanes show a fixed, unswept Draw on empty ice at your chosen venue. Adjust your own throw on the sheet below. As gravity falls, reduce weight and allow room for the late curl.
 
 ## Play
 
 **▶ Play now (online): [junod1908.github.io/moonfall-curling/game](https://junod1908.github.io/moonfall-curling/game/)** — no build, downloads, or account required.
 
-**Offline:** after the first online load the game installs a service worker and precaches every file (there are no external assets, fonts, or APIs), so reloading with no network still plays, and it can be installed as an app from the browser menu. To run it locally from source instead: `python3 -m http.server 8000 --directory game`, then open `http://localhost:8000/` (a local server is needed because the game uses ES modules; opening `index.html` as a `file://` page will not load them).
+**Offline play** requires a browser that supports service workers and has storage available. After the worker installs and activates online, it can reload the entire game offline. For local play run `python3 -m http.server 8000 --directory game` and open `http://localhost:8000/`.
 
 Choose **Play** for the skip ladder, two-player hotseat, or drills. Sixteen rival skips — the Cartographer, the Avalanche, Vera Moon the Featherfall and thirteen more, each with a temperament, a home venue, an emblem on their stones and a declared intent before every rival shot — across eight lunar venues from Tranquility Bay's habitat domes to Aristarchus Glow's bending plateau. A skip starts on home ice, where their delivery error is smaller. Win to challenge the next skip.
 
@@ -23,17 +23,19 @@ Choose **Play** for the skip ladder, two-player hotseat, or drills. Sixteen riva
 | Turn | Spin buttons | Q / E |
 | Weight | Drag the one weight slider | Left / Right |
 | Throw | Release button (clicking the ice only aims) | Space |
-| Sweep | Hold on the ice ahead of the stone; brush position, timing and side steer the line | Hold Space, steer with A / D |
+| Sweep | Hold inside the moving oval or hold SWEEP to stay centred | Hold Space to centre or A / D to steer up / down |
 | Pause, help, sound | Top-right controls | Esc or P, H, M |
 | Navigate menus | Click a button | Tab or arrows, Enter, Esc |
 
-Hold Shift for larger aim and weight adjustments. The dots show the first part of the unswept line; reading the finish is your skill. The forecast under the slider states the approximate stop relative to the button, bend in pixels and hang time before you throw. Calls set a starting line and speed; there is exactly one weight control — the slider — so no duplicate presets fight the call buttons. Change turn before selecting a call to line it up from the other side.
+Hold Shift for larger aim and weight adjustments. Choose spin before selecting a call to set the starting line. Draw aims for the house, Guard stops short of it, Takeout tries to remove a target and Freeze aims to settle beside it. Takeout and Freeze default to Draw without a target.
 
-A guard stops short of the rings. Draw into the house, freeze against a rock to make it harder to remove, or throw a takeout through the target. Sweep only your moving shooter, and sweep with intent: move the mouse with the stone inside the dashed lane (holding sweeps at full strength); brush centred ahead to carry farther and run straighter, brush left or right of the lane to steer the line that way — the readout names the steering direction and the curl/carry percentages while you brush. Timing matters — brushing at full speed barely bites, brushing as the stone slows bends the line most, and the live readout states the straightening and carry percentages. Release to restore full drag and cool the brush. Overheating locks the broom until it cools below 40%.
+The dots show the first part of the predicted path. The unswept forecast accounts for collisions and rule violations. A legal stop shows radial distance from the button and direction, with “on the button” reserved for stops within 10px. Bend and simulation time measure free ice until first contact, exit or rest. Playback accelerates in lower gravity and near rest.
 
 ## Playing the gravity
 
-Early ends reward honest draw weight and guards. As gravity falls, shave weight every end, aim wider to allow the late curl, prefer freeze over force at low g, and sweep late on the side you want the line to bend toward. Each end banner states the tactic for that gravity, and rival delivery error grows as gravity falls too — low-g ends punish both sides, weakest rivals most.
+Check the tip under the calls each end. Brush near the centre of the moving oval to cut drag and curl. Hold toward the upper or lower edge to steer. Brushing has the strongest effect at medium speed. Release to cool the brush. Overheating locks it until heat falls below 40%.
+
+Rivals use one planner with different preferences and error levels. Home ice reduces delivery error. The angular error range increases as gravity falls. Rival sweeping uses a timed, centred brush with profile strength and slower heat accumulation.
 
 ## Match rules
 
@@ -44,16 +46,16 @@ Early ends reward honest draw weight and guards. As gravity falls, shave weight 
 
 ## Scale and verification
 
-- 8 ends × 8 stones × 2 sides = 128 regulation deliveries.
-- 8 named gravity events in `data-rinks.js` — Earthweight 1.00g down to Featherfall 0.16g. Same launch speed carries ×6.3 farther in the last end, hang time grows 3.0s → 7.4s and bend 15px → 252px on a draw (measured in `tests/curling.mjs`); regolith dust kicked off the sheet hangs longer as gravity falls.
-- 8 selectable venues with individual drag, curl, dust level, landmark and character. 16 skips in `data-skips.js` with epithet, trait, quote, emblem, preferred call, aggression, accuracy, sweeping strength, team color, and home venue — 16 rivals and 8 venues are separately selectable, so 128 rival-and-venue pairings can be set up.
+- 8 ends × 8 stones × 2 sides = 128 deliveries in full regulation play. Concessions shorten ends and ties add extra ends.
+- Gravity follows 1.00, 0.84, 0.68, 0.52, 0.40, 0.28, 0.21 and 0.16g. At equal speed on the same surface the ideal free-ice travel multiplier is 1/g. The sheet has boundaries, so the actual throw can exit much earlier. The curl multiplier compares coefficients at equal speed.
+- 16 rival skips × 8 venues = 128 selectable pairings. Select a rival first to load their home venue, then choose any venue. Each surface sets drag, curl and dust.
 - 36 seeded single-shot challenges in `data-drills.js` — nine shot types (button draw, guard, removal, freeze, hit and stay, scoring two, corner guard, raise the guard, double clear) at four gravity steps each.
-- 4 shot calls, 1 weight slider, interactive sweeping (position / timing / brush side, measured steer Δy=192px in tests). Preview, forecast, rival search, and play share the 120 Hz physics step. Pause and end screens show the per-end score table with hammer row plus match statistics (thrown, finished-in-house total, in house now, contact, lost out total, sweep time — finished-in-house plus lost-out never exceeds stones thrown).
+- The 4 calls, weight slider, forecast, rival search and live throws share 120 Hz physics. The test suite measures UI Draw error for both spins at all 64 venue and gravity combinations and searches for a passing shot in each drill.
 
-Run `node tests/curling.mjs` with Node 24. Check syntax with `for file in game/src/*.js; do node --check "$file" || exit 1; done`. Reproduce staged views by appending `?shot=cover`, `?shot=aim`, `?shot=sweep`, or `?shot=score` to the game URL.
+Run `node tests/curling.mjs` with Node 24. Check syntax with `for file in game/src/*.js game/sw.js tests/curling.mjs; do node --check "$file" || exit 1; done`. Reproduce the staged views by appending `?shot=cover`, `?shot=aim`, `?shot=sweep`, or `?shot=score` to the game URL.
 
 ## Production notes
 
-All visuals and sounds are original and generated locally in code. The 1280 × 720 letterboxed canvas uses a top-down ice surface, cool granite, coral and ice-blue handles, and amber instruments. The Earth, sky, ice and terrain are seeded textures in `render-sheet.js`. Stones, broom and the curved swept trail come from `render-stones.js`; the cover shows a real sheet moment at normal stone scale with no staged score HUD. The title uses custom vector lettering. Web Audio synthesizes the hum, slide, brush, impacts and chime after the first gesture.
+All visuals and sounds are original and generated locally in code. The 1280 × 720 letterboxed canvas uses a top-down ice surface, cool granite, coral and ice-blue handles, and amber instruments. The Earth, sky, ice and terrain are seeded textures in `render-sheet.js`. Stones, broom and the curved swept trail come from `render-stones.js`. The cover is an illustration with a magnified stone inset and equal-scale paths simulated by the game. The other screenshots use staged positions and example statistics. None are match recordings. The title uses custom vector lettering. Web Audio synthesizes the hum, slide, brush, impacts and chime after the first gesture.
 
 Skills used — **game-feel** for impact feedback, **game-ui-ux** for focus and scaling, **audio-design** for bus routing and dynamics, **create-game-assets** for procedural art direction and in-game checks, and **web-design-guidelines** for the interface review.

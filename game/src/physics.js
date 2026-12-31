@@ -13,10 +13,10 @@ export const rock = (team, x, y) => ({ team, x, y, vx: 0, vy: 0, spin: 0, rotati
 // Weight is launch energy in Earth-equivalent pixels: the same weight (same
 // release speed) stops weight/(g*pebble) px away, so falling gravity is felt
 // on the slider — a button draw needs 921 at 1.00g but only ~147 at 0.16g.
-export const velocity = (weight, ice) => Math.sqrt(2 * 210 * ice.pebble * weight)
+export const velocity = (weight) => Math.sqrt(2 * 210 * weight)
 export const weightFor = (distance, ice) => Math.round(distance * ice.g * ice.pebble)
 export function launch(team, { angle, spin, weight }, ice) {
-  const v = velocity(weight, ice)
+  const v = velocity(weight)
   return { ...rock(team, HACK, Y), spin, vx: v * Math.cos(angle), vy: v * Math.sin(angle) }
 }
 // Sweeping: strength cuts drag and curl; bias (-1..1) is where the brush
@@ -89,7 +89,7 @@ export function step(stones, ice, brush = null, strength = 0, hit, measure = fal
 }
 export function simulate(board, shot, ice, team = 0, trace = false) {
   const shooter = launch(team, shot, ice),
-    stones = [...board.map((s) => ({ ...s })), shooter],
+    stones = [...board.map((s) => ({ ...s, touched: false })), shooter],
     path = []
   let contacted = false
   for (let i = 0; i < 3000; i++) {
@@ -124,19 +124,27 @@ export function freezeShot(target, spin, ice) {
   return { weight, angle: line(weight, spin, ice, x, y), spin }
 }
 
-// Quantitative forecast for the aim readout: where it stops, how far the
-// line bends (drift from the release line), and how long it hangs.
+export function drawPreset(ice, spin = 1) {
+  const weight = weightFor(weights.draw, ice)
+  return { weight, spin, angle: line(weight, spin, ice) }
+}
+
+export function compareThrow(earth, moon) {
+  const shot = drawPreset(earth)
+  return [earth, moon].map((surface) => ({
+    g: surface.g, ...simulate([], shot, surface, 0, true),
+  }))
+}
+
+// The trace ends before contact or exit. Measure only that free part of the
+// flight, while the stop includes all subsequent collisions.
 export function forecast(board, shot, ice, team = 0) {
-  const { shooter, path } = simulate(board, shot, ice, team, true)
-  const cleanSim = simulate([], shot, ice, team, true) // curl only, no collision deflection
-  const clean = cleanSim.shooter
-  const straightY = Y + Math.tan(shot.angle) * (clean.x - HACK)
+  const { shooter, stones, path } = simulate(board, shot, ice, team, true)
+  const [x, y] = path.at(-1) ?? [HACK, Y]
   return {
-    path,
-    stop: shooter,
-    drift: Math.round(clean.y - straightY),
-    hang: cleanSim.path.length * DT,
-    carry: Math.round(Math.hypot(shooter.x - HACK, shooter.y - Y)),
+    path, stones, stop: shooter,
+    drift: Math.round(y - Y - Math.tan(shot.angle) * (x - HACK)),
+    hang: path.length * DT,
   }
 }
 

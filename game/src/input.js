@@ -1,9 +1,42 @@
 import { unlock } from './audio.js'
+export function clearSweep(s) {
+  s.press = null
+  s.keys = new Set()
+  s.brushPos = null
+  s.brushing = false
+  s.sweepInfo = ''
+  s.trail = []
+}
+
+export function sweepControl(s, r, ratio) {
+  const idle = { strength: 0, bias: 0 }
+  if (s.hot || r.out || !ratio) return idle
+  if (s.ai) return s.frames < s.shot.brushSteps ? { strength: s.shot.strength, bias: 0 } : idle
+  if (!s.press && !s.keys.size) return idle
+  let quality = 0.72
+  let bias = s.press ? 0 : (Number(s.keys.has('d')) - Number(s.keys.has('a'))) * 0.7
+  if (s.press?.point) {
+    const dx = s.press.point[0] - r.x, dy = s.press.point[1] - r.y
+    const zone = ((dx - 48) / 46) ** 2 + (dy / 34) ** 2
+    if (zone > 1) return { ...idle, offLane: true }
+    quality = 1 - 0.55 * zone
+    bias = dy / 34
+  }
+  const timing = ratio > 0.78 ? 0.55 : ratio > 0.3 ? 1 : 0.88
+  return { strength: quality * timing, bias }
+}
+
+export function moveBrush(s, e, point) {
+  if (s.press?.id !== e.pointerId) return
+  if (!(e.buttons & 1)) s.press = null
+  else if (s.press.point) s.press.point = point(e)
+}
+
 export function bind(s, action) {
   const stage = document.querySelector('main'),
     canvas = document.querySelector('canvas')
   function resize() {
-    const scale = Math.min(innerWidth / 1280, innerHeight / 720)
+    const scale = Math.min(document.documentElement.clientWidth / 1280, document.documentElement.clientHeight / 720)
     stage.style.transform = 'translate(-50%,-50%) scale(' + scale + ')'
     canvas.width = Math.round(1280 * devicePixelRatio * scale)
     canvas.height = Math.round(720 * devicePixelRatio * scale)
@@ -17,19 +50,22 @@ export function bind(s, action) {
   }
   stage.addEventListener('pointermove', (e) => {
     if (s.stack.length || s.cover) return
-    const [x, y] = point(e)
-    if (s.phase === 'slide') action('pointer', [x, y]) // HUD overlays must not swallow mouse sweep
-    else if (s.phase === 'aim' && e.buttons & 1 && y >= 202 && y <= 526 && x > 160) action('aim', [x, y]) // drag to aim; hover never moves the line
+    if (s.phase === 'slide') return moveBrush(s, e, point)
+    if (s.phase === 'aim' && e.buttons & 1 && e.target === canvas) {
+      const [x, y] = point(e)
+      if (y >= 202 && y <= 526 && x > 160) action('aim', [x, y])
+    }
   })
   stage.addEventListener('pointerdown', (e) => {
     unlock()
     if (s.stack.length || s.cover || e.button !== 0) return
-    if (s.phase === 'slide' && !e.target.closest('[data-key=pause],[data-key=help],[data-key=mute]')) {
+    if (s.phase === 'slide' && !s.ai && !s.press) {
+      const [x, y] = point(e)
+      const button = e.target.closest('[data-key=sweep]')
+      if (!button && (e.target !== canvas || x < 36 || x > 1244 || y < 202 || y > 526)) return
       s.frozen = false
-      s.hold = true
-      // The big SWEEP button holds a centred brush; its own screen position
-      // is far from the lane and must not read as off-lane brushing.
-      action('pointer', e.target.closest('[data-key=sweep]') ? null : point(e))
+      s.press = { id: e.pointerId, point: button ? null : [x, y] }
+      stage.setPointerCapture(e.pointerId)
     }
     if (e.target === canvas && s.phase === 'aim') {
       const [x, y] = point(e)
@@ -41,18 +77,21 @@ export function bind(s, action) {
     if (b) { action(b.dataset.key); b.blur() }
   })
   stage.addEventListener('input', (e) => action('weight', +e.target.value))
-  const stop = () => { s.hold = false; action('side', 0); action('pointer', null) }
-  window.addEventListener('pointerup', stop)
-  window.addEventListener('pointercancel', stop)
+  const release = (e) => {
+    if (s.press?.id === e.pointerId) s.press = null
+  }
+  window.addEventListener('pointerup', release)
+  window.addEventListener('pointercancel', release)
+  stage.addEventListener('lostpointercapture', release)
+  window.addEventListener('blur', () => clearSweep(s))
   // Focus loss alone never pauses (it fired repeatedly during AI turns);
   // only a truly hidden tab pauses, and only mid-slide.
   document.addEventListener('visibilitychange', () => {
-    stop()
+    clearSweep(s)
     if (document.hidden && !s.cover && !s.stack.length && s.phase === 'slide') { s.pauseReason = 'Paused — tab hidden'; action('pause') }
   })
   window.addEventListener('keyup', (e) => {
-    if (e.key === ' ') stop()
-    if (['a', 'd'].includes(e.key.toLowerCase())) action('side', 0)
+    s.keys.delete(e.key.toLowerCase())
   })
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
@@ -76,7 +115,6 @@ export function bind(s, action) {
       }
       return
     }
-    if ((key === 'a' || key === 'd') && s.phase === 'slide') { action('side', key === 'a' ? -1 : 1); return }
     if (e.repeat && !key.startsWith('arrow')) return
     if (s.cover) {
       if (key === ' ' || key === 'enter') {
@@ -85,12 +123,13 @@ export function bind(s, action) {
       }
       return
     }
-    if (key === ' ') {
+    if ([' ', 'a', 'd'].includes(key)) {
       e.preventDefault()
-      if (s.phase === 'slide') {
+      if (key === ' ' && s.phase === 'aim') action('release')
+      else if (s.phase === 'slide' && !s.ai) {
         s.frozen = false
-        s.hold = true
-      } else action('release')
+        s.keys.add(key)
+      }
       return
     }
     if (key.startsWith('arrow')) {

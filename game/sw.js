@@ -1,6 +1,7 @@
-// MOONFALL CURLING offline shell: precache the whole game (no external
-// assets exist), then serve cache-first so a reload with no network plays.
-const CACHE = 'moonfall-curling-v4'
+// Bump with the release marker in index.html whenever the shell changes.
+const PREFIX = 'moonfall-curling-'
+const RELEASE = 'repair6'
+const CACHE = PREFIX + RELEASE
 const ASSETS = [
   './', './index.html', './style.css', './manifest.webmanifest', './icon.svg',
   './src/main.js', './src/hud.js', './src/input.js', './src/physics.js',
@@ -9,29 +10,34 @@ const ASSETS = [
   './src/render-sheet.js', './src/render-stones.js',
 ]
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()))
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' })))).then(() => self.skipWaiting()))
 })
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   )
 })
+// Use a network document only with its own module graph. During an
+// upgrade the previous complete shell can still serve the navigation.
+async function navigate(request) {
+  try {
+    const response = await fetch(request, { cache: 'no-cache' })
+    if (response.ok && (await response.clone().text()).includes('data-release="' + RELEASE + '"'))
+      return response
+  } catch {
+    // Offline navigation, including URLs with screenshot parameters.
+  }
+  const cache = await caches.open(CACHE)
+  return cache.match('./index.html')
+}
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return
-  // Navigations network-first so updates land; cache is the offline fallback.
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).catch(() => caches.match('./index.html', { ignoreSearch: true })))
-    return
+    e.respondWith(navigate(e.request))
+  } else {
+    e.respondWith(caches.open(CACHE).then(async (cache) =>
+      (await cache.match(e.request)) || fetch(e.request)))
   }
-  e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then(
-      (hit) => hit || fetch(e.request).then((res) => {
-        const copy = res.clone()
-        caches.open(CACHE).then((c) => c.put(e.request, copy))
-        return res
-      }),
-    ),
-  )
 })

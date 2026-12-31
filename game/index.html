@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-release="repair6">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -7,8 +7,7 @@
     <title>Moonfall Curling</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <meta name="description" content="Moonfall Curling — gravity drops every end from 1.00g to 0.16g. 8 ends, 128 stones, 16 rival skips, 8 lunar venues, 36 drills. Sweep to steer on lunar ice. Plays offline after first load." />
-    <link rel="stylesheet" href="style.css" />
+    <meta name="description" content="Moonfall Curling — gravity drops every end from 1.00g to 0.16g. 8 ends, 128 regulation throws, 16 rival skips, 8 lunar venues, 36 drills. Sweep to steer on lunar ice. Same throw, two gravities." />
   </head>
   <body>
     <main aria-label="Moonfall Curling">
@@ -22,10 +21,34 @@
       <div id="notice" role="status"></div>
       <section id="menu"></section>
     </main>
-    <script type="module" src="src/main.js"></script>
-    <script>
-      if ('serviceWorker' in navigator && location.protocol.startsWith('http'))
-        navigator.serviceWorker.register('sw.js').catch(() => {})
+    <script type="module">
+      // The legacy worker ignores query strings. On upgrade, wait for the
+      // new controller before requesting any CSS or modules from its cache.
+      const sw = navigator.serviceWorker
+      if (sw) {
+        const worker = 'sw.js?' + document.documentElement.dataset.release
+        const old = sw.controller
+        const registration = sw.register(worker, { updateViaCache: 'none' })
+        if (old && new URL(old.scriptURL).pathname === new URL(worker, location.href).pathname && !old.scriptURL.endsWith(worker)) {
+          const changed = new Promise(resolve =>
+            sw.addEventListener('controllerchange', resolve, { once: true }))
+          // A failed update can still use the complete previous shell.
+          const failed = registration.then(({ installing }) => new Promise(resolve => {
+            if (!installing) return
+            const check = () => {
+              if (installing.state === 'redundant') resolve()
+            }
+            installing.addEventListener('statechange', check)
+            check()
+          }))
+          await Promise.race([changed, failed]).catch(() => {})
+        } else registration.catch(() => {})
+      }
+      const css = document.createElement('link')
+      css.rel = 'stylesheet'
+      css.href = './style.css'
+      css.onload = css.onerror = () => import('./src/main.js')
+      document.head.append(css)
     </script>
   </body>
 </html>

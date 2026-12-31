@@ -1,3 +1,4 @@
+import { HACK, X, Y, HOUSE, BACK } from './physics.js'
 import { oval, gradient } from './render-sheet.js'
 import { seeded } from './data-rinks.js'
 export const coral = '#ff4938'
@@ -121,7 +122,7 @@ export function hero(c) {
     b.rotate(-0.115)
     sculpt(b)
   }
-  c.drawImage(granite, -7, 455, 420, 270)
+  c.drawImage(granite, 14, 248, 368, 237)
 }
 function sculpt(c) {
   const rand = seeded(117)
@@ -182,4 +183,73 @@ function sculpt(c) {
     'M-112 -113 L33 -111 Q56 -111 55 -91 L55 -53 L42 -51 L41 -93 Q42 -102 23 -102 L-98 -104Z',
     '#8b0915',
   )
+}
+
+// Separate equal-scale views keep nearly coincident trajectories legible.
+// The opening example stays above the live ice, independent of aim input.
+export function comparison(c, examples, cover) {
+  c.save()
+  const navy = '#081a34'
+  function box(x, y, w, h, fill) {
+    c.fillStyle = fill
+    c.beginPath()
+    c.roundRect(x, y, w, h, 14)
+    c.fill()
+  }
+  c.textBaseline = 'middle'
+  if (cover) {
+    box(27, 196, 1226, 336, navy)
+    oval(c, 198, 364, 161, 161, gradient(c, 85, 220, 315, 493, '#ffffff', '#92c9e8', '#34638f'))
+    oval(c, 198, 364, 151, 151, gradient(c, 120, 211, 270, 520, '#102442', '#427398', '#e8ffff'))
+    hero(c)
+  } else {
+    box(25, 103, 939, 74, navy)
+    c.fillStyle = '#ffbd51'
+    c.font = '900 19px Arial'
+    c.fillText('SAME THROW', 43, 127)
+    c.fillStyle = 'white'
+    c.fillText('Lower weight as g falls', 43, 153)
+  }
+  examples.forEach(({ g, path, shooter }, i) => {
+    const out = shooter.out
+    const y = cover ? 284 + i * 160 : 140
+    const left = cover ? 372 : 277 + i * 344
+    const start = left + (cover ? 286 : 152)
+    const scale = cover ? 0.49 : 0.149
+    const project = (x, py) => [start + (x - HACK) * scale, y + (py - Y) * scale]
+    const label = (out ? 'OUT ' : 'STOP ') + g.toFixed(2) + 'g'
+    c.fillStyle = out ? '#ffbb42' : '#96faff'
+    c.font = cover ? '900 47px Arial' : '900 23px Arial'
+    c.fillText(label, left, y, cover ? 259 : 132)
+    const height = cover ? 150 : 54
+    box(start - (cover ? 15 : 10), y - height / 2, cover ? 596 : 190, height,
+      gradient(c, 0, y - height / 2, 0, y + height / 2, '#a5cce6', '#f7fdff', '#a5cce6'))
+    for (const [r, color] of [[HOUSE, '#296399'], [104, 'white'], [65, coral], [25, 'white']])
+      oval(c, ...project(X, Y), r * scale, r * scale, color)
+    c.fillStyle = navy
+    c.fillRect(project(BACK, Y)[0], y - height / 2, cover ? 3 : 1, height)
+    c.beginPath()
+    c.moveTo(start, y)
+    for (const p of path) c.lineTo(...project(...p))
+    const [x, endY] = project(shooter.x, shooter.y)
+    c.lineTo(x, endY)
+    c.setLineDash(out ? (cover ? [26, 12] : [8, 4]) : [])
+    c.strokeStyle = navy
+    c.lineWidth = cover ? 10 : 4
+    c.stroke()
+    c.setLineDash([])
+    const size = cover ? 19 : 7
+    oval(c, start, y, size / 2, size / 2, navy)
+    if (out) {
+      c.beginPath()
+      c.moveTo(x - size, endY - size)
+      c.lineTo(x + size * 0.5, endY)
+      c.lineTo(x - size, endY + size)
+      c.stroke()
+    } else {
+      oval(c, x, endY, size, size, navy)
+      oval(c, x, endY, size * 0.56, size * 0.56, 'white')
+    }
+  })
+  c.restore()
 }

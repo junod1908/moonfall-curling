@@ -33,11 +33,12 @@ main {
   flex: none;
   background: #040918;
   overflow: hidden;
-  touch-action: none;
+  touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
   font-family: "Arial Narrow", Arial, sans-serif;
 }
+canvas, input[type="range"], [data-key="sweep"] { touch-action: none; }
 canvas {
   display: block;
   width: 100%;
@@ -595,3 +596,13 @@ button.active small { color: #201304; }
 .grid.skips { max-height:308px; overflow-y:auto; padding:6px 4px 10px; }
 .match-stats { grid-template-columns:repeat(6,1fr); }
 .mstat small { font-size:12.5px; line-height:1.25; }
+
+.rule { left: 51px; top: 117px; font-size: 36px; letter-spacing: 4px; }
+.scalestrip { left: 38px; bottom: 49px; font-size: 34px; letter-spacing: 1px; }
+.scalestrip:last-child { left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 40px; }
+#forecast { font-size: 15px; font-variant-numeric: tabular-nums; }
+#notice { top: 114px; }
+.dialog, .grid.skips { overscroll-behavior: contain; touch-action: pan-y; }
+
+.stat.gravity small { font-size: 12px; letter-spacing: 1px; }
+.stat .value small { letter-spacing: 0; }

@@ -6,7 +6,7 @@ const tasks = [
   ['Button Draw', 'draw', 'Stop within 42 of the button.', (s) => inHouse(s) && distance(s) <= 42],
   ['Post a Guard', 'guard', 'Park a guard in front of your red stone.', (s, b, t) => guard(s) && Math.abs(s.y - t.y) < 40],
   ['Clear the House', 'takeout', 'Remove the marked blue stone from play.', (s, b, t) => t.out],
-  ['Soft Freeze', 'freeze', 'Stop touching blue. Move it at most 14.', (s, b, t, p) => !s.out && !t.out && distance(s, t) <= R * 2 + 6 && distance(t, p) <= 14],
+  ['Soft Freeze', 'freeze', 'Stop within 6px of blue’s edge. Move it at most 14px.', (s, b, t, p) => !s.out && !t.out && distance(s, t) <= R * 2 + 6 && distance(t, p) <= 14],
   ['Hit and Stay', 'takeout', 'Remove blue and keep your shooter in the house.', (s, b, t) => t.out && inHouse(s)],
   ['Steal Two', 'draw', 'Finish with two red stones scoring.', (s, b) => score(b)[0] >= 2],
   ['Corner Guard', 'guard', 'Park a guard wide of the house, off the centre line.', (s) => guard(s) && Math.abs(s.y - Y) > 64],

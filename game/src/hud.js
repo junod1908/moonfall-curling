@@ -3,7 +3,7 @@ import { skips } from './data-skips.js'
 import { drills } from './data-drills.js'
 import { calls } from './ai-skip.js'
 import { velocity, forecast } from './physics.js'
-import { turn, inHouse } from './rules.js'
+import { turn, inHouse, forecastLabel } from './rules.js'
 const hud = document.querySelector('#hud'),
   controls = document.querySelector('#controls')
 const menu = document.querySelector('#menu'),
@@ -34,17 +34,17 @@ function logo() {
     })
     .join('')
   return `<svg class="logo" role="img" aria-label="Moonfall Curling" width="898" height="85" viewBox="0 0 ${x} 60" preserveAspectRatio="none"><g fill-rule="evenodd" transform="skewX(-12)">${paths}</g></svg>
-  <div class="rule"><b>▼</b> GRAVITY DROPS EVERY END <b>1.00g → 0.16g</b></div>`
+  <div class="rule">SAME THROW <b> / </b> TWO GRAVITIES</div>`
 }
 const team = (t) => (t ? 'Blue' : 'Red')
 function stats(s) {
   const m = s.m
   const hammerShown = s.phase === 'end' && m.hammers.length ? m.hammers.at(-1) : m.hammer
   return `<div class="panel stats ${s.cover ? 'cover' : ''}">
-  <div class="stat"><small>End</small><div class="value">${m.end}<i> /8</i></div></div>
-  <div class="stat"><small>Hammer</small><div class="value ${hammerShown ? 'blue' : 'red'}"><svg width="43" height="40" viewBox="0 0 40 40"><path transform="rotate(40 20 20)" fill="currentColor" d="M4 4H35V17H24V39H16V17H4Z"/></svg></div></div>
+  <div class="stat"><small>End</small><div class="value">${m.end > 8 ? '<small>EXTRA</small>' : m.end + '<i> /8</i>'}</div></div>
+  <div class="stat"><small>Hammer</small><div class="value ${hammerShown ? 'blue' : 'red'}"><svg role="img" aria-label="${team(hammerShown)} hammer" width="43" height="40" viewBox="0 0 40 40"><path transform="rotate(40 20 20)" fill="currentColor" d="M4 4H35V17H24V39H16V17H4Z"/></svg></div></div>
   <div class="stat"><small>Score</small><div class="value"><b class="red">${m.total[0]}</b> <i>–</i> <b class="blue">${m.total[1]}</b></div></div>
-  <div class="stat gravity"><div><small>Gravity · ${s.ice.event.name}</small><div class="value">${s.ice.g.toFixed(2)}g</div><small class="carry">carry ×${carryFactor(s.ice.g).toFixed(1)} · curl +${curlBoost(s.ice.g)}%</small></div>
+  <div class="stat gravity"><div><small>${s.ice.event.name}</small><div class="value">${s.ice.g.toFixed(2)}g</div><small class="carry">${m.end > 8 ? 'Gravity holds' : 'Free ice ×' + carryFactor(s.ice.g).toFixed(1)} · curl +${curlBoost(s.ice.g)}%</small></div>
   <div class="bars">${Array.from({ length: 8 }, (_, i) => `<span style="height:${55 - i * 6}px;background:${i < 9 - Math.min(m.end, 8) ? 'var(--amber)' : ''}"></span>`).join('')}</div></div></div>`
 }
 function consolePanel(s) {
@@ -53,11 +53,11 @@ function consolePanel(s) {
     return `
     <div><div class="label">Shot call</div><div class="row calls">${Object.keys(calls)
       .map((k) => btn(k, k.toUpperCase(), call === k ? 'active' : ''))
-      .join('')}</div><small class="intent">${calls[call]} · ${s.target?.label || ''} · ${s.ice.event.note}</small></div>
+      .join('')}</div><small class="intent">${calls[call]} · <span id="target">${s.target?.label || ''}</span> · ${s.ice.event.note}</small></div>
     <div><div class="label">Spin</div><div class="row">${btn('out', '↶ Q', shot.spin < 0 ? 'active' : '')}${btn('in', 'E ↷', shot.spin > 0 ? 'active' : '')}</div><small class="intent">${shot.spin < 0 ? 'Out-turn' : 'In-turn'} · bend ${shot.spin < 0 ? 'up' : 'down'} late</small></div>
     <div class="weightbox"><div class="label">Launch weight <span id="power"></span></div>
     <input type="range" aria-label="Launch weight in Earth-equivalent pixels" min="40" max="1750" step="1" value="${shot.weight}">
-    <div class="ticks"><span>SHORT</span><span>HOUSE</span><span>HIT</span><span>PEEL</span></div>
+    <div class="ticks"><span>40</span><span>LIGHT → HEAVY</span><span>1750</span></div>
     <small class="intent" id="forecast"></small></div>
     ${btn('release', 'RELEASE<small>SPACE</small>', 'primary launch')}`
   const who = s.ai ? `${s.skip.name} · ${s.skip.epithet}` : 'Your stone'
@@ -67,14 +67,17 @@ function consolePanel(s) {
   }</div>
   <div><div class="label"><span id="temperature">Brush heat</span></div><div class="heat"><div id="heat"></div></div>
   <small class="intent" id="sweep-readout">${s.ai ? 'Watch the brush: position and timing bend the line' : 'Hold on the ice ahead of the stone · A/D steers the brush'}</small></div>
-  ${s.ai ? '<div class="label rivalstate">' + (s.phase === 'plan' ? 'Reading the ice…' : 'Rival sweeping') + '</div>' : btn('sweep', 'SWEEP<small>HOLD · AIM THE BRUSH</small>', 'launch primary')}`
+  ${s.ai ? '<div class="label rivalstate">' + (s.phase === 'plan' ? 'Reading the ice…' : 'Rival sliding') + '</div>' : btn('sweep', 'SWEEP<small>HOLD TO CENTRE</small>', 'launch primary')}`
 }
 export function refresh(s) {
   document.documentElement.style.setProperty('--blue', s.skip.color)
   const t = turn(s.m)
+  document.querySelector('canvas').setAttribute('aria-label', s.example
+    ? 'Same draw on empty ice. Stops in the house at 1.00g, runs out at 0.16g. Reduce weight every end.'
+    : 'Curling sheet. Aim with up and down arrows. Press Space to release.')
   hud.innerHTML =
     (s.cover
-      ? logo() + '<div class="scalestrip">8 ENDS · 128 STONES · 16 RIVAL SKIPS · 8 LUNAR VENUES · 36 DRILLS</div>' +
+      ? logo() + '<div class="scalestrip">8 ENDS · 16 SKIPS × 8 VENUES · 36 DRILLS</div>' +
         (s.shotMode === 'cover' ? '' : btn('play', 'PLAY ▸', 'play'))
       : stats(s) + `
     <div class="turn"><span>${s.phase === 'end' ? '<b>End ' + s.m.end + ' complete</b>' : '<b class="' + (t ? 'blue' : 'red') + '">' + (s.ai ? s.skip.name : team(t)) + '</b> · ' + (s.mode === 'drill' ? s.drill.name : 'Stone ' + Math.min(8, 1 + Math.floor(s.m.thrown / 2)) + ' / 8')}</span><small>${s.ice.name} — ${s.ice.character}</small></div>
@@ -93,22 +96,22 @@ export function updateMeters(s) {
       text = s.hot ? 'Brush overheated — cooling…' : 'Brush heat'
     if (label.textContent !== text) label.textContent = text
     const readout = document.querySelector('#sweep-readout')
-    if (readout && s.sweepInfo) readout.textContent = s.sweepInfo.text
+    const rival = document.querySelector('.rivalstate')
+    if (rival && s.phase === 'slide') {
+      const state = s.brushing ? 'Rival sweeping' : 'Rival sliding'
+      if (rival.textContent !== state) rival.textContent = state
+    }
+    const info = s.sweepInfo || (s.ai ? 'Watch the rival’s line' : 'Hold inside the oval · Space centres · A/D steer up/down')
+    if (readout.textContent !== info) readout.textContent = info
   }
   if (power && s.shot) {
-    power.textContent = Math.round(s.shot.weight) + ' · ' + Math.round(velocity(s.shot.weight, s.ice)) + ' px/s'
+    power.textContent = Math.round(s.shot.weight) + ' · ' + Math.round(velocity(s.shot.weight)) + ' px/s'
     controls.querySelector('input').value = s.shot.weight
-    const f = forecast(s.m.board, s.shot, s.ice, turn(s.m))
-    s.forecast = f
-    const el = document.querySelector('#forecast')
-    if (el) {
-      const past = Math.round(f.stop.x - 1040) // px past the button (house centre)
-      el.textContent =
-        'Aim ' + (s.shot.angle * 57.3).toFixed(1) + '° · unswept stop ≈ ' +
-        (Math.abs(past) <= 20 ? 'on the button' : Math.abs(past) + 'px ' + (past > 0 ? 'past' : 'short of') + ' the button') +
-        ' · bend ' + Math.abs(f.drift) + 'px · hangs ' + f.hang.toFixed(1) + 's · carries ×' +
-        carryFactor(s.ice.g).toFixed(1) + ' vs Earth'
-    }
+    controls.querySelector('#target').textContent = s.target.label
+    const f = s.forecast ??= forecast(s.m.board, s.shot, s.ice, turn(s.m))
+    controls.querySelector('#forecast').textContent =
+      'Aim ' + (s.shot.angle * 180 / Math.PI).toFixed(1) + '° · unswept ' + forecastLabel(s.m, f) +
+      ' · free ice bend ' + Math.abs(f.drift) + 'px' + (f.drift < 0 ? ' ↑' : f.drift > 0 ? ' ↓' : '') + ' · ' + f.hang.toFixed(1) + 's sim time'
   }
 }
 function table(s) {
@@ -130,7 +133,7 @@ function table(s) {
     ${statRow('In house now', (t) => m.board.filter((r) => r.team === t && inHouse(r)).length)}
     ${statRow('Contact made', (t) => st.hits[t])}
     ${statRow('Stones lost out (total)', (t) => st.outs[t])}
-    ${statRow('Sweep time (match)', (t) => st.sweep[t].toFixed(1) + 's')}
+    ${statRow('Sweep time (sim)', (t) => st.sweep[t].toFixed(1) + 's')}
   </div>`
 }
 function content(s, id) {
@@ -174,10 +177,9 @@ function content(s, id) {
     case 'help':
       return [
         'How to Play',
-        `<p><strong>Aim</strong> on the ice with the pointer or ↑ ↓. The dots show the first part of the unswept line — reading the finish is your skill. Select a call with 1–4, turn with Q / E and tune weight with ← → or the slider (one weight control, no duplicate presets). Drag on the ice to aim — clicking never throws. Press Release or Space to throw. Hold A / D while sweeping with Space to steer the brush.</p>
-    <p><strong>Sweep with intent:</strong> move the mouse with your moving stone inside the dashed lane (holding sweeps at full strength) — brush position, timing and side all matter. Centred ahead it carries farther and runs straighter (the readout shows the %); brush left or right of the lane to steer the line that way, or hold A / D with Space. Sweeping early at full speed barely bites; as the stone slows it bends the line most. Release to cool the brush before it overheats.</p>
-    <p><strong>Gravity drops every end</strong> (1.00g → 0.16g): the same launch speed carries up to ×6.3 farther, stones slide longer, regolith dust floats, and curl grows +86% by the last end. Weight is launch power: the same power carries farther every end, so dial it down as gravity falls (a button draw needs about 921 at 1.00g, only about 147 at 0.16g). Sweep steer is measurable: the readout shows curl cut % and carry gain % while you brush. The forecast shows stop, bend and hang time before you throw.</p>
-    <p><strong>Play the gravity:</strong> early ends reward honest draw weight and guards. As g falls, shave weight every end, aim wider to allow the late curl, prefer freeze over force, and sweep late on the side you want the line to bend toward. The end banner states the tactic for that gravity.</p>
+        `<p><strong>Aim</strong> on the ice with the pointer or ↑ ↓. The dots show the first part of the unswept line — reading the finish is your skill. Select a call with 1–4, turn with Q / E and tune weight with ← → or the slider (one weight control, no duplicate presets). Drag on the ice to aim — clicking never throws. Press Release or Space to throw. The forecast measures unswept distance from the button. Bend and simulation time cover free ice up to contact, exit or rest. Playback speeds up at low gravity and near rest.</p>
+    <p><strong>Sweep</strong> by holding inside the moving oval. Aim near its centre for maximum grip or toward its top or bottom to steer. Hold SWEEP or Space for a centred brush. Hold A or D to steer up or down. Brushing cuts drag and curl, especially at medium speed. Release to cool.</p>
+    <p><strong>Gravity drops every end</strong> from 1.00g to 0.16g. The same Draw that stops in the house runs out in the last end. Dial down weight as gravity falls and allow more room for late curl. Check the tip beneath the shot calls.</p>
     <p><strong>Score</strong> one per stone touching the house closer than the other side’s best. Hammer throws last and passes to the side that didn’t score. A blank keeps hammer. Ties after eight ends go to extras.</p>
     <p>Clear the second red line fully or hit a stone. Opposing guards in front of the house are protected for five throws. Esc pauses · M toggles sound.</p>`,
         back,
@@ -195,7 +197,7 @@ function content(s, id) {
         table(s) +
           (done
             ? ''
-            : `<h3>Next hammer · ${m.hammer && s.mode === 'ai' ? s.skip.name : team(m.hammer)}</h3><small>Gravity falls to ${(s.nextG ?? s.ice.g).toFixed(2)}g — same speed carries ×${carryFactor(s.nextG ?? s.ice.g).toFixed(1)}, curl +${curlBoost(s.nextG ?? s.ice.g)}%</small>`) +
+            : `<h3>Next hammer · ${m.hammer && s.mode === 'ai' ? s.skip.name : team(m.hammer)}</h3><small>${m.end >= 8 ? 'EXTRA · Gravity holds at' : 'Gravity falls to'} ${(s.nextG ?? s.ice.g).toFixed(2)}g — free ice ×${carryFactor(s.nextG ?? s.ice.g).toFixed(1)}, curl +${curlBoost(s.nextG ?? s.ice.g)}%</small>`) +
           (s.mode === 'ai'
             ? `<div class="ladder"><small>SKIP LADDER · ${skips.indexOf(s.skip) + 1} / 16 · </small>${skips
                 .slice(

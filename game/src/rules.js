@@ -1,4 +1,4 @@
-import { distance, HOUSE, HOG, X, R } from './physics.js'
+import { distance, HOUSE, HOG, X, Y, R } from './physics.js'
 export const inHouse = (s) => !s.out && distance(s) <= HOUSE + R
 export const guard = (s) => !s.out && s.x - R > HOG && s.x < X && !inHouse(s)
 export const turn = (m) => (m.thrown % 2 ? m.hammer : 1 - m.hammer)
@@ -55,4 +55,19 @@ export function advance(m) {
   m.end++
   m.thrown = 0
   m.board = []
+}
+
+// Only settle the simulated stones. Keep the live board and counters intact.
+export function forecastLabel(m, { stones, stop }) {
+  const preview = { board: stones, thrown: m.thrown }
+  const result = { ...stop }
+  settle(preview, m.board, result)
+  if (preview.board === m.board) return 'RESTORED · free guard'
+  if (stop.out) return 'OUT'
+  if (result.out) return 'SHORT · hog line'
+  const radius = distance(stop)
+  if (radius <= 10) return 'on the button'
+  const sector = Math.round(Math.atan2(stop.y - Y, stop.x - X) * 4 / Math.PI)
+  const direction = ['short', 'short ↖', 'above', 'past ↗', 'past', 'past ↘', 'below', 'short ↙', 'short']
+  return Math.round(radius) + 'px from button · ' + direction[sector + 4]
 }
