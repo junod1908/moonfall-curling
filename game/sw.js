@@ -1,6 +1,6 @@
 // Bump with the release marker in index.html whenever the shell changes.
 const PREFIX = 'moonfall-curling-'
-const RELEASE = 'repair6'
+const RELEASE = 'moonfall10'
 const CACHE = PREFIX + RELEASE
 const ASSETS = [
   './', './index.html', './style.css', './manifest.webmanifest', './icon.svg',

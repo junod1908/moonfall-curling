@@ -1,4 +1,4 @@
-import { rinks, carryFactor, curlBoost } from './data-rinks.js'
+import { rinks, carryFactor, curlBoost, gravity, ENDS } from './data-rinks.js'
 import { skips } from './data-skips.js'
 import { drills } from './data-drills.js'
 import { calls } from './ai-skip.js'
@@ -41,11 +41,11 @@ function stats(s) {
   const m = s.m
   const hammerShown = s.phase === 'end' && m.hammers.length ? m.hammers.at(-1) : m.hammer
   return `<div class="panel stats ${s.cover ? 'cover' : ''}">
-  <div class="stat"><small>End</small><div class="value">${m.end > 8 ? '<small>EXTRA</small>' : m.end + '<i> /8</i>'}</div></div>
+  <div class="stat"><small>End</small><div class="value">${m.end > ENDS ? '<small>EXTRA</small>' : m.end + '<i> /' + ENDS + '</i>'}</div></div>
   <div class="stat"><small>Hammer</small><div class="value ${hammerShown ? 'blue' : 'red'}"><svg role="img" aria-label="${team(hammerShown)} hammer" width="43" height="40" viewBox="0 0 40 40"><path transform="rotate(40 20 20)" fill="currentColor" d="M4 4H35V17H24V39H16V17H4Z"/></svg></div></div>
   <div class="stat"><small>Score</small><div class="value"><b class="red">${m.total[0]}</b> <i>–</i> <b class="blue">${m.total[1]}</b></div></div>
-  <div class="stat gravity"><div><small>${s.ice.event.name}</small><div class="value">${s.ice.g.toFixed(2)}g</div><small class="carry">${m.end > 8 ? 'Gravity holds' : 'Free ice ×' + carryFactor(s.ice.g).toFixed(1)} · curl +${curlBoost(s.ice.g)}%</small></div>
-  <div class="bars">${Array.from({ length: 8 }, (_, i) => `<span style="height:${55 - i * 6}px;background:${i < 9 - Math.min(m.end, 8) ? 'var(--amber)' : ''}"></span>`).join('')}</div></div></div>`
+  <div class="stat gravity"><div><small>${s.ice.event.name}</small><div class="value">${s.ice.g.toFixed(2)}g</div><small class="carry">${m.end > ENDS ? 'Gravity holds' : 'Free ice ×' + carryFactor(s.ice.g).toFixed(1)} · curl +${curlBoost(s.ice.g)}%${gravity[s.ice.gStep + 1] && m.end <= ENDS && s.mode !== 'drill' ? ' · DROP IN ' + (m.thrown < 8 ? 8 - m.thrown : 16 - m.thrown) + ' → ' + gravity[s.ice.gStep + 1].toFixed(2) + 'g' : ''}</small></div>
+  <div class="bars">${Array.from({ length: gravity.length }, (_, i) => `<span style="height:${40 - i * 1.7}px;background:${i < gravity.length - s.ice.gStep ? 'var(--amber)' : ''}"></span>`).join('')}</div></div></div>`
 }
 function consolePanel(s) {
   const { shot, call } = s
@@ -77,7 +77,7 @@ export function refresh(s) {
     : 'Curling sheet. Aim with up and down arrows. Press Space to release.')
   hud.innerHTML =
     (s.cover
-      ? logo() + '<div class="scalestrip">8 ENDS · 16 SKIPS × 8 VENUES · 36 DRILLS</div>' +
+      ? logo() + stats(s) + '<div class="scalestrip">10 ENDS · 160 STONES · 24 SKIPS × 12 VENUES = 288 · 90 DRILLS</div>' +
         (s.shotMode === 'cover' ? '' : btn('play', 'PLAY ▸', 'play'))
       : stats(s) + `
     <div class="turn"><span>${s.phase === 'end' ? '<b>End ' + s.m.end + ' complete</b>' : '<b class="' + (t ? 'blue' : 'red') + '">' + (s.ai ? s.skip.name : team(t)) + '</b> · ' + (s.mode === 'drill' ? s.drill.name : 'Stone ' + Math.min(8, 1 + Math.floor(s.m.thrown / 2)) + ' / 8')}</span><small>${s.ice.name} — ${s.ice.character}</small></div>
@@ -116,7 +116,7 @@ export function updateMeters(s) {
 }
 function table(s) {
   const m = s.m,
-    n = Math.max(8, m.end)
+    n = Math.max(ENDS, m.end)
   const ends = Array.from({ length: Math.min(n, 10) }, (_, i) => Math.max(0, n - 10) + i)
   const st = m.stats
   const liveHouse = [0,1].map(t => st.house[t] + (s.phase === 'end' ? 0 : m.board.filter(r => r.team===t && inHouse(r)).length))
@@ -144,7 +144,7 @@ function content(s, id) {
     case 'modes':
       return [
         'Play Moonfall',
-        `<div class="grid">${btn('ai', 'Skip Ladder<small>Challenge 16 lunar rivals</small>', 'primary')}${btn('local', 'Two Players<small>Share this screen</small>')}${btn('drills', 'Drills<small>36 one-shot challenges</small>')}</div>`,
+        `<div class="grid">${btn('ai', 'Skip Ladder<small>Challenge 24 lunar rivals</small>', 'primary')}${btn('local', 'Two Players<small>Share this screen</small>')}${btn('drills', 'Drills<small>90 one-shot challenges</small>')}</div>`,
         back + btn('help', 'How to Play'),
       ]
     case 'ai':
@@ -160,7 +160,7 @@ function content(s, id) {
     case 'drills':
       return [
         'Training Drills',
-        `<div class="grid four">${drills.map((d, i) => btn('drill' + i, d.name)).join('')}</div>`,
+        `<div class="grid four drills">${drills.map((d, i) => btn('drill' + i, d.name + '<small>End ' + d.end + ' · ' + gravity[(d.end - 1) * 2].toFixed(2) + 'g</small>')).join('')}</div>`,
         back,
       ]
     case 'pause':
@@ -177,10 +177,10 @@ function content(s, id) {
     case 'help':
       return [
         'How to Play',
-        `<p><strong>Aim</strong> on the ice with the pointer or ↑ ↓. The dots show the first part of the unswept line — reading the finish is your skill. Select a call with 1–4, turn with Q / E and tune weight with ← → or the slider (one weight control, no duplicate presets). Drag on the ice to aim — clicking never throws. Press Release or Space to throw. The forecast measures unswept distance from the button. Bend and simulation time cover free ice up to contact, exit or rest. Playback speeds up at low gravity and near rest.</p>
+        `<p><strong>Aim</strong> on the ice with the pointer or ↑ ↓. The ghost dots show the full unswept line to its stop ring or OUT exit — sweeping is how you beat that forecast. Select a call with 1–4, turn with Q / E and tune weight with ← → or the slider (one weight control, no duplicate presets). Drag on the ice to aim — clicking never throws. Press Release or Space to throw. The forecast measures unswept distance from the button. Bend and simulation time cover free ice up to contact, exit or rest. Playback speeds up at low gravity and near rest.</p>
     <p><strong>Sweep</strong> by holding inside the moving oval. Aim near its centre for maximum grip or toward its top or bottom to steer. Hold SWEEP or Space for a centred brush. Hold A or D to steer up or down. Brushing cuts drag and curl, especially at medium speed. Release to cool.</p>
-    <p><strong>Gravity drops every end</strong> from 1.00g to 0.16g. The same Draw that stops in the house runs out in the last end. Dial down weight as gravity falls and allow more room for late curl. Check the tip beneath the shot calls.</p>
-    <p><strong>Score</strong> one per stone touching the house closer than the other side’s best. Hammer throws last and passes to the side that didn’t score. A blank keeps hammer. Ties after eight ends go to extras.</p>
+    <p><strong>Gravity drops at every half-end break</strong> — 20 steps from 1.00g to 0.16g across 10 ends, the first drop (to 0.84g) landing mid-way through end 1. Watch the DROP IN countdown: the same Draw that stops in the house runs out after a drop. Dial down weight as gravity falls and allow more room for late curl. Check the tip beneath the shot calls.</p>
+    <p><strong>Score</strong> one per stone touching the house closer than the other side’s best. Hammer throws last and passes to the side that didn’t score. A blank keeps hammer. Ties after ten ends go to extras at 0.16g.</p>
     <p>Clear the second red line fully or hit a stone. Opposing guards in front of the house are protected for five throws. Esc pauses · M toggles sound.</p>`,
         back,
       ]
@@ -197,12 +197,12 @@ function content(s, id) {
         table(s) +
           (done
             ? ''
-            : `<h3>Next hammer · ${m.hammer && s.mode === 'ai' ? s.skip.name : team(m.hammer)}</h3><small>${m.end >= 8 ? 'EXTRA · Gravity holds at' : 'Gravity falls to'} ${(s.nextG ?? s.ice.g).toFixed(2)}g — free ice ×${carryFactor(s.nextG ?? s.ice.g).toFixed(1)}, curl +${curlBoost(s.nextG ?? s.ice.g)}%</small>`) +
+            : `<h3>Next hammer · ${m.hammer && s.mode === 'ai' ? s.skip.name : team(m.hammer)}</h3><small>${m.end >= ENDS ? 'EXTRA · Gravity holds at' : 'Gravity falls to'} ${(s.nextG ?? s.ice.g).toFixed(2)}g — free ice ×${carryFactor(s.nextG ?? s.ice.g).toFixed(1)}, curl +${curlBoost(s.nextG ?? s.ice.g)}%</small>`) +
           (s.mode === 'ai'
-            ? `<div class="ladder"><small>SKIP LADDER · ${skips.indexOf(s.skip) + 1} / 16 · </small>${skips
+            ? `<div class="ladder"><small>SKIP LADDER · ${skips.indexOf(s.skip) + 1} / ${skips.length} · </small>${skips
                 .slice(
-                  Math.max(0, Math.min(12, skips.indexOf(s.skip) - 1)),
-                  Math.max(4, Math.min(16, skips.indexOf(s.skip) + 3)),
+                  Math.max(0, Math.min(skips.length - 4, skips.indexOf(s.skip) - 1)),
+                  Math.max(4, Math.min(skips.length, skips.indexOf(s.skip) + 3)),
                 )
                 .map((k) => (k === s.skip ? '<strong>' + k.name + '</strong>' : k.name))
                 .join('　 /　 ')}</div>`

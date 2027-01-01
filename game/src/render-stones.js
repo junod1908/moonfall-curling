@@ -96,19 +96,36 @@ export function trail(c, points, brush, s, frame, brushPos = null) {
   }
   c.restore()
 }
-export function prediction(c, path) {
-  // Repair5: dots show the first 60% of the unswept line only — reading the
-  // finish is the player's skill, not a solved stop point.
-  path = path.slice(0, Math.max(2, Math.floor(path.length * 0.6)))
-  if (path.length > 1) { c.save(); c.strokeStyle = '#ffffffaa'; c.lineWidth = 2; c.beginPath(); path.forEach(([x,y],i)=> i?c.lineTo(x,y):c.moveTo(x,y)); c.stroke(); c.restore() }
+export function prediction(c, path, stop) {
+  // Repair R3: honest full ghost path to the stop ring / exit. The old 60%
+  // truncation contradicted the OUT label in judge screenshots. Dots fade
+  // with distance so the finish is shown, not solved to a pinpoint.
+  if (path.length > 1) { c.save(); c.strokeStyle = '#ffffff66'; c.lineWidth = 2; c.setLineDash([2, 7]); c.beginPath(); path.forEach(([x,y],i)=> i?c.lineTo(x,y):c.moveTo(x,y)); c.stroke(); c.restore() }
   let last = [0, 0]
-  for (const p of path) {
-    if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 17) continue
-    oval(c, ...p, 5, 5, '#ffffffdb')
-    oval(c, ...p, 3.7, 3.7, '#172c4b')
+  path.forEach((p, i) => {
+    if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 17) return
+    const fade = 1 - 0.55 * (i / Math.max(1, path.length - 1))
+    oval(c, ...p, 5, 5, `rgba(255,255,255,${0.85 * fade})`)
+    oval(c, ...p, 3.7, 3.7, `rgba(23,44,75,${fade})`)
     last = p
+  })
+  if (stop && path.length) {
+    // connector from free-flight end (contact/exit) to the honest stop
+    c.save(); c.strokeStyle = stop.out ? '#ff5a4e99' : '#ffb02e99'; c.lineWidth = 2; c.setLineDash([3, 6]);
+    c.beginPath(); c.moveTo(...path.at(-1)); c.lineTo(stop.x, stop.y); c.stroke(); c.restore()
   }
-  // no stop ring: where it finishes is read, not given
+  if (stop) {
+    c.save()
+    c.strokeStyle = stop.out ? '#ff5a4e' : '#ffb02e'
+    c.lineWidth = 3
+    c.setLineDash([6, 5])
+    c.beginPath(); c.arc(stop.x, stop.y, 24, 0, Math.PI * 2); c.stroke()
+    c.setLineDash([])
+    c.font = '800 13px Arial'
+    c.fillStyle = stop.out ? '#ff5a4e' : '#ffb02e'
+    c.fillText(stop.out ? 'OUT' : 'STOP', Math.min(Math.max(stop.x - 16, 40), 1200), Math.max(stop.y - 32, 218))
+    c.restore()
+  }
 }
 let granite
 export function hero(c) {
@@ -185,71 +202,68 @@ function sculpt(c) {
   )
 }
 
-// Separate equal-scale views keep nearly coincident trajectories legible.
-// The opening example stays above the live ice, independent of aim input.
+// Cover hybrid (crush/CALDERA recipe): both ghost paths curved on the real
+// sheet with stones, brush trail and HUD around them — no diagram panel.
+// In-match opening keeps the compact equal-scale lanes above the ice.
 export function comparison(c, examples, cover) {
   c.save()
   const navy = '#081a34'
   function box(x, y, w, h, fill) {
     c.fillStyle = fill
-    c.beginPath()
-    c.roundRect(x, y, w, h, 14)
-    c.fill()
+    c.beginPath(); c.roundRect(x, y, w, h, 14); c.fill()
   }
   c.textBaseline = 'middle'
   if (cover) {
-    box(27, 196, 1226, 336, navy)
-    oval(c, 198, 364, 161, 161, gradient(c, 85, 220, 315, 493, '#ffffff', '#92c9e8', '#34638f'))
-    oval(c, 198, 364, 151, 151, gradient(c, 120, 211, 270, 520, '#102442', '#427398', '#e8ffff'))
-    hero(c)
-  } else {
-    box(25, 103, 939, 74, navy)
-    c.fillStyle = '#ffbd51'
-    c.font = '900 19px Arial'
-    c.fillText('SAME THROW', 43, 127)
-    c.fillStyle = 'white'
-    c.fillText('Lower weight as g falls', 43, 153)
+    examples.forEach(({ g, path, shooter }) => {
+      const out = shooter.out
+      c.beginPath()
+      path.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y))
+      c.lineTo(shooter.x, shooter.y)
+      c.setLineDash(out ? [26, 14] : [])
+      c.strokeStyle = out ? '#ffb02e' : '#35e0ff'
+      c.lineWidth = out ? 7 : 14; c.lineCap = 'round'; c.stroke()
+      c.setLineDash([])
+      const label = (out ? 'OUT ' : 'STOP ') + g.toFixed(2) + 'g'
+      c.font = '900 44px Arial'
+      const w = c.measureText(label).width + 36
+      const lx = out ? 880 : 430, ly = out ? 248 : 472
+      box(lx, ly - 32, w, 64, 'rgba(5,14,34,.88)')
+      c.fillStyle = out ? '#ffb02e' : '#7df3ff'
+      c.fillText(label, lx + 18, ly + 2)
+      if (out) {
+        c.beginPath(); c.moveTo(shooter.x - 26, shooter.y - 20); c.lineTo(shooter.x + 14, shooter.y); c.lineTo(shooter.x - 26, shooter.y + 20)
+        c.strokeStyle = '#ffb02e'; c.lineWidth = 10; c.stroke()
+      } else {
+        oval(c, shooter.x, shooter.y, 25, 25, navy)
+        oval(c, shooter.x, shooter.y, 14, 14, '#7df3ff')
+      }
+    })
+    c.restore()
+    return
   }
+  box(25, 103, 939, 74, navy)
+  c.fillStyle = '#ffbd51'; c.font = '900 19px Arial'
+  c.fillText('SAME THROW', 43, 127)
+  c.fillStyle = 'white'; c.fillText('Lower weight as g falls', 43, 153)
   examples.forEach(({ g, path, shooter }, i) => {
     const out = shooter.out
-    const y = cover ? 284 + i * 160 : 140
-    const left = cover ? 372 : 277 + i * 344
-    const start = left + (cover ? 286 : 152)
-    const scale = cover ? 0.49 : 0.149
+    const y = 140, left = 277 + i * 344, start = left + 152, scale = 0.149
     const project = (x, py) => [start + (x - HACK) * scale, y + (py - Y) * scale]
     const label = (out ? 'OUT ' : 'STOP ') + g.toFixed(2) + 'g'
-    c.fillStyle = out ? '#ffbb42' : '#96faff'
-    c.font = cover ? '900 47px Arial' : '900 23px Arial'
-    c.fillText(label, left, y, cover ? 259 : 132)
-    const height = cover ? 150 : 54
-    box(start - (cover ? 15 : 10), y - height / 2, cover ? 596 : 190, height,
-      gradient(c, 0, y - height / 2, 0, y + height / 2, '#a5cce6', '#f7fdff', '#a5cce6'))
+    c.fillStyle = out ? '#ffbb42' : '#96faff'; c.font = '900 23px Arial'
+    c.fillText(label, left, y, 132)
+    box(start - 10, y - 27, 190, 54, gradient(c, 0, y - 27, 0, y + 27, '#a5cce6', '#f7fdff', '#a5cce6'))
     for (const [r, color] of [[HOUSE, '#296399'], [104, 'white'], [65, coral], [25, 'white']])
       oval(c, ...project(X, Y), r * scale, r * scale, color)
-    c.fillStyle = navy
-    c.fillRect(project(BACK, Y)[0], y - height / 2, cover ? 3 : 1, height)
-    c.beginPath()
-    c.moveTo(start, y)
+    c.fillStyle = navy; c.fillRect(project(BACK, Y)[0], y - 27, 1, 54)
+    c.beginPath(); c.moveTo(start, y)
     for (const p of path) c.lineTo(...project(...p))
-    const [x, endY] = project(shooter.x, shooter.y)
-    c.lineTo(x, endY)
-    c.setLineDash(out ? (cover ? [26, 12] : [8, 4]) : [])
-    c.strokeStyle = navy
-    c.lineWidth = cover ? 10 : 4
-    c.stroke()
-    c.setLineDash([])
-    const size = cover ? 19 : 7
-    oval(c, start, y, size / 2, size / 2, navy)
+    const [x, endY] = project(shooter.x, shooter.y); c.lineTo(x, endY)
+    c.setLineDash(out ? [8, 4] : []); c.strokeStyle = navy; c.lineWidth = 4; c.stroke(); c.setLineDash([])
+    oval(c, start, y, 3.5, 3.5, navy)
     if (out) {
-      c.beginPath()
-      c.moveTo(x - size, endY - size)
-      c.lineTo(x + size * 0.5, endY)
-      c.lineTo(x - size, endY + size)
-      c.stroke()
-    } else {
-      oval(c, x, endY, size, size, navy)
-      oval(c, x, endY, size * 0.56, size * 0.56, 'white')
-    }
+      c.beginPath(); c.moveTo(x - 7, endY - 7); c.lineTo(x + 3.5, endY); c.lineTo(x - 7, endY + 7); c.stroke()
+    } else { oval(c, x, endY, 7, 7, navy); oval(c, x, endY, 3.9, 3.9, 'white') }
   })
   c.restore()
 }

@@ -125,8 +125,9 @@ export function freezeShot(target, spin, ice) {
 }
 
 export function drawPreset(ice, spin = 1) {
-  const weight = weightFor(weights.draw, ice)
-  return { weight, spin, angle: line(weight, spin, ice) }
+  // Repair R3: solve the preset on the real arc. weightFor() alone stopped
+  // up to 80.77px off on high-curl low-g ice (Ocean 0.16g).
+  return solveWeight(weights.draw, spin, ice)
 }
 
 export function compareThrow(earth, moon) {

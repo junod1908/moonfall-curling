@@ -1,4 +1,4 @@
-import { ice, seeded, gravity, carryFactor, curlBoost } from './data-rinks.js'
+import { ice, seeded, gravity, carryFactor, curlBoost, ENDS } from './data-rinks.js'
 import { skips } from './data-skips.js'
 import { drills } from './data-drills.js'
 import {
@@ -75,14 +75,20 @@ function preset(call) {
   s.forecast = null
 }
 function prepare() {
-  s.ice = ice(s.m.end, s.rink)
-  s.nextG = gravity[Math.min(s.m.end, 7)]
+  // Gravity drops at the half-end break: stones 9-16 ride the next step.
+  s.ice = ice(s.m.end, s.rink, s.m.thrown >= 8 ? 1 : 0)
+  s.nextG = gravity[Math.min(s.m.end * 2, gravity.length - 1)]
   clearSweep(s)
   s.example = s.m.end === 1 && !s.m.thrown && s.mode !== 'drill'
-    ? compareThrow(s.ice, ice(8, s.rink)) : null
+    ? compareThrow(s.ice, ice(ENDS, s.rink, 1)) : null
   if (s.m.thrown === 0 && !s.example && s.mode !== 'drill') {
-    s.message = (s.m.end > 8 ? 'EXTRA · Gravity holds' : 'END ' + s.m.end + ' · ' + s.ice.event.name) +
+    s.message = (s.m.end > ENDS ? 'EXTRA · Gravity holds' : 'END ' + s.m.end + ' · ' + s.ice.event.name) +
       ' — ' + s.ice.g.toFixed(2) + 'g · free ice ×' + carryFactor(s.ice.g).toFixed(1) + ' · curl +' + curlBoost(s.ice.g) + '%'
+    s.noticeTime = 4.5
+  } else if (s.m.thrown === 8 && s.mode !== 'drill' && s.m.end <= ENDS) {
+    const before = gravity[s.ice.gStep - 1]
+    s.message = 'GRAVITY DROP · ' + before.toFixed(2) + 'g → ' + s.ice.g.toFixed(2) +
+      'g — same weight now carries ×' + (before / s.ice.g).toFixed(2) + ' farther. Dial down!'
     s.noticeTime = 4.5
   }
   s.hot = false
@@ -184,7 +190,7 @@ function slide() {
     const direction = bias < 0 ? 'Steering up' : bias > 0 ? 'Steering down' : 'Centred'
     s.sweepInfo = direction + ' · curl −' + Math.round(75 * strength) + '% · drag −' + Math.round(24 * strength) + '%'
   }
-  const heating = s.brushing ? (s.ai ? 0.2 : 0.52) * (0.5 + strength) : -0.34
+  const heating = s.brushing ? 0.52 * (0.5 + strength) : -0.34 // R3: AI heats like the player
   s.heat = clamp(s.heat + heating * DT * Math.sqrt(s.ice.g), 0, 1)
   if (s.heat === 1) s.hot = true
   if (s.heat < 0.4) s.hot = false
@@ -305,22 +311,38 @@ function stage(kind) {
   s.cover = kind === 'cover'
   s.frozen = true
   const m = s.m
-  if (kind === 'score' || kind === 'aim') {
-    // Screenshot staging for aim/score views only — never the cover.
-    for (const result of [[0, 2], [2, 0], [0, 1], [3, 0], [0, 1]]) { finish(m, result); advance(m) }
-    m.thrown = 11
-    m.stats = { shots: kind === 'aim' ? [61, 62] : [48, 48], house: [14, 13], hits: [11, 12], outs: kind === 'aim' ? [6, 5] : [3, 2], sweep: [18.4, 21.2] }
+  if (kind === 'score' || kind === 'aim' || kind === 'sweep') {
+    // Screenshot staging for aim/sweep/score views only — never the cover.
+    // Nine ends on the board so the 10-end scale is visible, not just titled.
+    for (const result of [[0, 2], [2, 0], [0, 1], [3, 0], [0, 1], [1, 0], [0, 2], [2, 0], [1, 0]]) { finish(m, result); advance(m) }
+    m.hammer = 0
+    m.thrown = kind === 'score' ? 16 : 11
+    m.stats = { shots: kind === 'score' ? [80, 80] : [77, 78], house: [16, 14], hits: [14, 15], outs: [7, 6], sweep: [24.6, 27.1] }
     m.board = [
       [0, 1000, 312], [1, 1099, 405], [0, 962, 429], [1, 1048, 372], [1, 1140, 322],
       [0, 1066, 476], [1, 799, 423], [0, 864, 278], [1, 930, 318], [0, 1012, 430], [1, 882, 462],
     ].map(([t, x, y], i) => ({ ...rock(t, x, y), rotation: i * 1.37, crossed: true }))
   }
   if (kind === 'aim') {
-    finish(m, [2, 0]); advance(m); finish(m, [0, 2]); advance(m)
-    m.thrown = 11
-    m.board = [[1, 1050, 350], [1, 776, 363], [0, 898, 266], [0, 1130, 314], [1, 994, 285]].map((a) => rock(...a))
+    // End 10 after the last drop: the draw arc bends visibly into the house.
+    m.board = [[1, 700, 470], [0, 1132, 472], [1, 1110, 292], [0, 812, 478]].map((a) => rock(...a))
   }
   if (kind === 'cover') {
+    // Cover hybrid: a real mid-match sheet, not a diagram. Six ends scored,
+    // end 7 in play, both teams' stones in/around the house, brush trail
+    // behind the sliding stone, ghost STOP vs OUT curved on the same ice.
+    for (const result of [[0, 2], [2, 0], [0, 1], [3, 0], [0, 1], [1, 0]]) { finish(m, result); advance(m) }
+    m.hammer = 0; m.thrown = 11
+    m.board = [
+      [0, 1006, 402], [1, 1092, 438], [0, 958, 452], [1, 1046, 364], [1, 1136, 402],
+      [0, 1064, 468], [1, 806, 430], [0, 872, 282], [1, 936, 322], [0, 1018, 438],
+    ].map(([t, x, y], i) => ({ ...rock(t, x, y), rotation: i * 1.37, crossed: true }))
+    s.ice = ice(m.end, s.rink, 1)
+    const coverShot = { weight: 921, angle: -0.12, spin: 1 }
+    s.example = [ice(1, s.rink, 0), ice(ENDS, s.rink, 1)].map((surface) => ({ g: surface.g, ...simulate([], coverShot, surface, 0, true) }))
+    s.shooter = { ...rock(0, 620, 392), rotation: 0.4 }
+    s.trail = Array.from({ length: 26 }, (_, i) => [330 + i * 11.5, 364 + Math.sin(i / 5) * 16 + i * 1.1])
+    s.brushing = true; s.brushPos = [668, 392]
     s.message = ''
     refresh(s)
     return
@@ -328,7 +350,6 @@ function stage(kind) {
   prepare()
   s.message = ''
   if (kind === 'score') {
-    m.thrown = 16
     m.board.push(rock(0, 1037, 354))
     m.board[3].x = 1104
     m.board[3].y = 363
@@ -336,17 +357,18 @@ function stage(kind) {
     return
   }
   if (kind === 'aim') {
-    s.call = 'takeout'
-    s.target = { x: 1050, y: 350, label: 'target: opponent shot rock' }
+    s.call = 'draw'
+    s.target = { x: X, y: Y, label: 'target: button' }
     s.forecast = null
-    s.shot = { weight: 1110, spin: 1, angle: line(1110, 1, s.ice, 1050, 350) }
+    s.shot = drawPreset(s.ice, 1)
     refresh(s)
     return
   }
+  // Sweep view: a low-g draw mid-slide, brush trail bending with the stone.
   s.call = 'draw'
-  s.shot = { spin: 1, weight: weightFor(735, s.ice), angle: -0.11 }
+  s.shot = drawPreset(s.ice, 1)
   release()
-  while (s.shooter.x < 625) {
+  while (s.shooter.x < 470 && s.phase === 'slide') {
     s.press = { point: [s.shooter.x + 48, s.shooter.y] }
     slide()
   }
@@ -369,7 +391,7 @@ function render() {
   if (s.example) comparison(c, s.example, s.cover)
   if (!s.cover && (s.phase === 'aim' || s.phase === 'plan')) {
     s.forecast ??= forecast(s.m.board, s.shot, s.ice, turn(s.m))
-    prediction(c, s.forecast.path)
+    prediction(c, s.forecast.path, s.forecast.stop)
     if (s.target && s.phase === 'aim') {
       c.save()
       c.strokeStyle = '#ffb02e'
@@ -383,8 +405,8 @@ function render() {
     stone(c, launch(turn(s.m), s.shot, s.ice), s.ai || turn(s.m) ? s.skip.color : coral, s.ice.g, turn(s.m) ? s.skip.emblem : null)
   }
   if (s.dust?.length) dust(c, s.dust)
-  if (s.phase === 'slide') {
-    trail(c, s.trail, s.brushing, s.shooter, s.frozen ? 0 : elapsed, s.brushPos)
+  if (s.phase === 'slide' || s.cover) {
+    trail(c, s.trail || [], s.brushing, s.shooter, s.frozen ? 0 : elapsed, s.brushPos)
     if (!s.ai && !s.cover && !s.shooter.out) {
       c.save()
       c.beginPath()
@@ -395,8 +417,11 @@ function render() {
       c.stroke()
       c.setLineDash([])
       c.font = '800 13px Arial'
-      c.fillStyle = '#12334e'
-      c.fillText('SWEEP LANE', s.shooter.x + 8, s.shooter.y - 44)
+      const lx = Math.min(s.shooter.x + 8, 1170), ly = Math.max(222, s.shooter.y - 52)
+      c.fillStyle = 'rgba(18,51,78,.82)'
+      c.fillRect(lx - 6, ly - 15, 104, 21)
+      c.fillStyle = '#ffffff'
+      c.fillText('SWEEP LANE', lx, ly)
       c.restore()
     }
   }

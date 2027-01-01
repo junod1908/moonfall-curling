@@ -89,6 +89,25 @@ function landmark(c, rand, ice) {
   } else if (ice.feature === 'plain') {
     c.fillStyle = '#0d1626aa'
     for (let i = 0; i < 9; i++) oval(c, 90 + i * 140 + rand() * 40, 166, 52, 9, '#0d1626aa')
+  } else if (ice.feature === 'bay') {
+    c.strokeStyle = '#9fe8ff66'; c.lineWidth = 8
+    c.beginPath(); c.arc(330, 210, 190, Math.PI * 1.05, Math.PI * 1.95); c.stroke()
+    c.strokeStyle = '#ff9d5c55'
+    c.beginPath(); c.arc(330, 210, 150, Math.PI * 1.1, Math.PI * 1.9); c.stroke()
+  } else if (ice.feature === 'valley') {
+    c.fillStyle = '#0a1626bb'
+    poly(c, [[40, 190], [420, 96], [760, 190]], '#0a1626bb')
+    poly(c, [[520, 190], [880, 110], [1220, 190]], '#0a162688')
+    c.strokeStyle = '#cfe8ff55'; c.lineWidth = 5
+    c.beginPath(); c.moveTo(420, 96); c.lineTo(760, 190); c.moveTo(880, 110); c.lineTo(1220, 190); c.stroke()
+  } else if (ice.feature === 'lake') {
+    oval(c, 360, 150, 300, 26, '#7fc4e855')
+    oval(c, 360, 146, 240, 16, '#cfeeff66')
+    c.fillStyle = '#eaf7ff'; c.font = '800 15px Arial'; c.fillText('LACUS SOMNIORUM', 250, 118)
+  } else if (ice.feature === 'peak') {
+    poly(c, [[120, 190], [330, 42], [540, 190]], '#22344f')
+    poly(c, [[282, 84], [330, 42], [378, 84], [348, 74], [330, 92], [312, 74]], '#e8f4ff')
+    c.fillStyle = '#ffd090'; c.fillRect(326, 38, 3, 14)
   }
   c.restore()
 }

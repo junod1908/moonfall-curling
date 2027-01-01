@@ -11,7 +11,7 @@ export function clearSweep(s) {
 export function sweepControl(s, r, ratio) {
   const idle = { strength: 0, bias: 0 }
   if (s.hot || r.out || !ratio) return idle
-  if (s.ai) return s.frames < s.shot.brushSteps ? { strength: s.shot.strength, bias: 0 } : idle
+  if (s.ai) return s.frames < s.shot.brushSteps ? { strength: s.shot.strength * Math.min(1, s.frames / Math.max(12, s.shot.brushSteps * 0.6)), bias: 0 } : idle // R3 ramp scaled to capped duration, no instant profile
   if (!s.press && !s.keys.size) return idle
   let quality = 0.72
   let bias = s.press ? 0 : (Number(s.keys.has('d')) - Number(s.keys.has('a'))) * 0.7

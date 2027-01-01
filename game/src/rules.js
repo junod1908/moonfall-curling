@@ -1,4 +1,5 @@
 import { distance, HOUSE, HOG, X, Y, R } from './physics.js'
+import { ENDS } from './data-rinks.js'
 export const inHouse = (s) => !s.out && distance(s) <= HOUSE + R
 export const guard = (s) => !s.out && s.x - R > HOG && s.x < X && !inHouse(s)
 export const turn = (m) => (m.thrown % 2 ? m.hammer : 1 - m.hammer)
@@ -49,7 +50,7 @@ export function finish(m, points = score(m.board)) {
     m.total[i] += points[i]
     if (points[i]) m.hammer = 1 - i
   }
-  return m.end >= 8 && m.total[0] !== m.total[1]
+  return m.end >= ENDS && m.total[0] !== m.total[1]
 }
 export function advance(m) {
   m.end++

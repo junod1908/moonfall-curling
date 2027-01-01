@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { gravity, rinks, ice, seeded } from '../game/src/data-rinks.js'
+import { gravity, rinks, ice, seeded, ENDS } from '../game/src/data-rinks.js'
 import { skips } from '../game/src/data-skips.js'
 import { drills } from '../game/src/data-drills.js'
 import {
@@ -21,28 +21,31 @@ import { moveBrush, clearSweep, sweepControl } from '../game/src/input.js'
 import { forecastLabel, score, match, turn, advance, settle, finish, inHouse } from '../game/src/rules.js'
 import { plan } from '../game/src/ai-skip.js'
 
-assert.deepEqual([gravity.length, skips.length, rinks.length, drills.length], [8, 16, 8, 36])
+assert.deepEqual([gravity.length, skips.length, rinks.length, drills.length, ENDS], [20, 24, 12, 90, 10])
+assert(gravity.every((g,i)=>i===0||g<gravity[i-1]), 'gravity strictly falls')
+assert.equal(ice(1,0,1).g, 0.84, 'first half-end drop lands in end 1')
+assert.equal(ice(10,0,1).g, 0.16)
 assert.equal(new Set(drills.map((d) => d.type)).size, 9)
-assert.equal(new Set(skips.map((s) => s.epithet)).size, 16)
-assert.equal(new Set(rinks.map((r) => r.feature)).size, 8)
-console.log('8 gravity events · 16 rival skips · 8 lunar venues · 128 matchups · 36 drills')
+assert.equal(new Set(skips.map((s) => s.epithet)).size, 24)
+assert.equal(new Set(rinks.map((r) => r.feature)).size, 12)
+console.log('20 gravity states · 10 ends · 24 rival skips · 12 lunar venues · 288 matchups · 90 drills')
 const sheet = ice(1)
 const draw = { weight: weights.draw, angle: line(weights.draw, 1, sheet), spin: 1 }
 const s = launch(0, draw, sheet),
   low = { ...s }
 while (step([s], sheet)) {}
-while (step([low], ice(8))) {}
+while (step([low], ice(10, 0, 1))) {}
 assert(inHouse(s) && !speed(s) && low.out && low.x > 1200)
 console.log(
   'Same launch speed · 1.00g rests at x=' + s.x.toFixed(1) + ' · 0.16g out at x=' + low.x.toFixed(1),
 )
 const errors = []
 const matrix = rinks.map(({ name }, i) => {
-  const [earth, moon] = compareThrow(ice(1, i), ice(8, i))
+  const [earth, moon] = compareThrow(ice(1, i), ice(10, i, 1))
   assert(inHouse(earth.shooter) && !speed(earth.shooter) && moon.shooter.out, name)
   const row = { venue: name }
   for (const [j, g] of gravity.entries()) {
-    const surface = ice(j + 1, i)
+    const surface = ice(Math.floor(j / 2) + 1, i, j % 2)
     row[g.toFixed(2)] = [-1, 1].map((spin) => {
       const { shooter } = simulate([], drawPreset(surface, spin), surface)
       const error = distance(shooter)
@@ -56,7 +59,7 @@ const matrix = rinks.map(({ name }, i) => {
 console.log('UI Draw radial px, out-turn/in-turn')
 console.table(matrix)
 console.log('Draw mean/max', errors.reduce((a,b) => a+b, 0)/errors.length, Math.max(...errors))
-assert.equal(errors.length, 128)
+assert.equal(errors.length, 480)
 const fresh = match()
 function labelAt(dx, dy) {
   const stop = rock(0, X + dx, Y + dy)
@@ -66,7 +69,7 @@ assert.equal(labelAt(6, 8), 'on the button')
 assert.equal(labelAt(0, 100), '100px from button · below')
 assert.equal(labelAt(-30, -40), '50px from button · short ↖')
 assert.notEqual(labelAt(8, 8), 'on the button')
-assert.equal(forecastLabel(fresh, forecast([], draw, ice(8))), 'OUT')
+assert.equal(forecastLabel(fresh, forecast([], draw, ice(10, 0, 1))), 'OUT')
 const hog = forecast([], { ...draw, weight: 40 }, sheet)
 for (let i = 0; i < 2; i++) assert.match(forecastLabel(fresh, hog), /^SHORT/)
 const protectedGuard = { ...rock(1, 767, Y), touched: true }
@@ -124,15 +127,15 @@ console.log('Hover, release, lane, button drift, steering and heat lock pass')
 
 const swept = simulate([], { ...draw, brushSteps: 40, strength: 1 }, sheet).shooter
 assert(swept.x > s.x && swept.y < s.y)
-for (let i = 0; i < 8; i++)
-  for (let end = 1; end <= 8; end++) {
+for (let i = 0; i < rinks.length; i++)
+  for (let end = 1; end <= ENDS; end++) {
     const surface = ice(end, i)
     const shot = (weight) => ({ weight, angle: line(weight, 1, surface), spin: 1 })
     const target = rock(1, X, Y)
     assert(inHouse(simulate([], solveWeight(weights.draw, 1, surface), surface).shooter))
     assert(simulate([target], shot(weightFor(weights.takeout, surface)), surface).stones[0].out)
   }
-console.log('Sweep carries farther and straightens · draws and takeouts pass on all 64 venue-gravity combinations')
+console.log('Sweep carries farther and straightens · draws and takeouts pass on all 120 venue-end combinations')
 const position = [rock(0, X, Y), rock(0, X - 43, Y), rock(1, X + 60, Y), rock(0, X, Y + 101)]
 assert.deepEqual(score(position), [2, 0])
 const m = match()
@@ -154,21 +157,23 @@ assert.equal(m.hammer, 0)
 advance(m)
 finish(m, [0, 0])
 assert.equal(m.hammer, 0)
-m.end = 8
+m.end = 9
 assert.equal(finish(m, [2, 0]), false)
+advance(m)
+assert.equal(finish(m, [0, 0]), false)
 advance(m)
 assert.equal(finish(m, [0, 1]), true)
 console.log('Score 2–0 · five-rock rule, hog line, hammer, blank and extra end pass')
 const game = match(),
   random = seeded(205)
 let shots = 0
-for (let end = 1; end <= 8; end++) {
-  const surface = ice(end)
+for (let end = 1; end <= ENDS; end++) {
   while (game.thrown < 16) {
+    const surface = ice(end, 0, game.thrown >= 8 ? 1 : 0) // half-end drop per throw
     const team = turn(game),
       before = game.board
     const shot = team
-      ? plan(game, surface, skips[shots % 16], random).shot
+      ? plan(game, surface, skips[shots % 24], random).shot
       : { weight: weightFor(921, surface), spin: 1, angle: line(weightFor(921, surface), 1, surface) }
     const result = simulate(before, shot, surface, team)
     game.board = result.stones
@@ -179,8 +184,8 @@ for (let end = 1; end <= 8; end++) {
   finish(game)
   advance(game)
 }
-assert.equal(shots, 128)
-console.log('128 deliveries simulated · final score ' + game.total.join('–'))
+assert.equal(shots, 160)
+console.log('160 deliveries simulated · final score ' + game.total.join('–'))
 
 import { freezeShot } from '../game/src/physics.js'
 for (const drill of drills) {
@@ -202,11 +207,11 @@ for (const drill of drills) {
     }
   assert(solved, drill.name)
 }
-console.log('All 36 drills have a passing shot')
+console.log('All 90 drills have a passing shot')
 
 // Sweep steering and gravity feel, measured not asserted by eye.
 import { forecast } from '../game/src/physics.js'
-const lowIce = ice(8)
+const lowIce = ice(10, 0, 1)
 const lowShot = solveWeight(921, 1, lowIce)
 const earthShot = { weight: 921, spin: 1, angle: line(921, 1, sheet) }
 const lowF = forecast([], lowShot, lowIce), earthF = forecast([], earthShot, sheet)
@@ -217,10 +222,10 @@ assert(steerR.stop.y > steerL.stop.y + 25, 'brush side steers the line')
 console.log('0.16g hang ' + lowF.hang.toFixed(1) + 's vs 1.00g ' + earthF.hang.toFixed(1) +
   's · bend ' + Math.abs(lowF.drift) + 'px vs ' + Math.abs(earthF.drift) + 'px · brush-side steer Δy=' +
   Math.round(steerR.stop.y - steerL.stop.y) + 'px')
-const intentPlan = plan(match(), sheet, skips[15], seeded(7))
-assert(intentPlan.intent && intentPlan.quote === skips[15].quote)
+const intentPlan = plan(match(), sheet, skips[23], seeded(7))
+assert(intentPlan.intent && intentPlan.quote === skips[23].quote)
 for (const [i, skip] of skips.entries()) {
-  for (const end of [1, 8]) {
+  for (const end of [1, 10]) {
     const surface = ice(end, skip.home)
     const state = { ...match(), end, thrown: 1, board: [rock(0, X, Y)] }
     const { shot } = plan(state, surface, skip, seeded(400 + i))
@@ -229,21 +234,21 @@ for (const [i, skip] of skips.entries()) {
     assert(stones.every(r => Number.isFinite(distance(r)) && (r.out || !speed(r))))
   }
 }
-console.log('All 16 home rivals settle at both gravity extremes')
+console.log('All 24 home rivals settle at both gravity extremes')
 console.log('AI declares intent: ' + intentPlan.intent)
 
 // Gravity is felt on the slider: same weight flies out at 0.16g, scaled weight draws.
-assert(weightFor(921, ice(8)) < 160 && weightFor(921, ice(1)) === 921)
-assert(simulate([], { weight: 921, spin: 1, angle: 0 }, ice(8)).shooter.out)
-console.log('Launch-weight gravity: button draw 921 Earth px at 1.00g -> ' + weightFor(921, ice(8)) + ' at 0.16g')
+assert(weightFor(921, ice(10, 0, 1)) < 160 && weightFor(921, ice(1)) === 921)
+assert(simulate([], { weight: 921, spin: 1, angle: 0 }, ice(10, 0, 1)).shooter.out)
+console.log('Launch-weight gravity: button draw 921 Earth px at 1.00g -> ' + weightFor(921, ice(10, 0, 1)) + ' at 0.16g')
 
 // repair4 invariants: monotonic ladder, stats partition, sweep registration model
 assert(skips.every((k, i) => i === 0 || k.accuracy > skips[i - 1].accuracy), 'ladder accuracy strictly rises')
 {
   const m2 = match(), rnd = seeded(99)
-  for (let end = 1; end <= 8; end++) {
-    const surface = ice(end, 3)
+  for (let end = 1; end <= ENDS; end++) {
     while (m2.thrown < 16) {
+      const surface = ice(end, 3, m2.thrown >= 8 ? 1 : 0)
       const team = turn(m2), before = m2.board
       const shot = plan(m2, surface, team ? skips[0] : skips[7], rnd).shot
       const r = simulate(before, shot, surface, team)
@@ -254,9 +259,9 @@ assert(skips.every((k, i) => i === 0 || k.accuracy > skips[i - 1].accuracy), 'la
     finish(m2); advance(m2)
   }
   for (const t of [0, 1]) {
-    assert.equal(m2.stats.shots[t], 64)
-    assert(m2.stats.house[t] + m2.stats.outs[t] <= 64,
-      `stats partition team ${t}: house ${m2.stats.house[t]} + outs ${m2.stats.outs[t]} <= 64`)
+    assert.equal(m2.stats.shots[t], 80)
+    assert(m2.stats.house[t] + m2.stats.outs[t] <= 80,
+      `stats partition team ${t}: house ${m2.stats.house[t]} + outs ${m2.stats.outs[t]} <= 80`)
   }
-  console.log('repair4: ladder monotonic · stats partition house+outs<=64 both teams · final ' + m2.total.join('–'))
+  console.log('ladder monotonic · stats partition house+outs<=80 both teams · final ' + m2.total.join('–'))
 }

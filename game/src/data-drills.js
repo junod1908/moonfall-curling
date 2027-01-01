@@ -1,7 +1,8 @@
 import { rock, distance, X, Y, R } from './physics.js'
 import { inHouse, guard, score } from './rules.js'
 import { seeded } from './data-rinks.js'
-// 36 seeded one-shot drills: 9 shot types x 4 gravity steps (ends 1, 4, 6, 8).
+// 90 seeded one-shot drills: 9 shot types x 10 ends, one at each end's
+// opening gravity (1.00g down to 0.17g), boards reseeded per end.
 const tasks = [
   ['Button Draw', 'draw', 'Stop within 42 of the button.', (s) => inHouse(s) && distance(s) <= 42],
   ['Post a Guard', 'guard', 'Park a guard in front of your red stone.', (s, b, t) => guard(s) && Math.abs(s.y - t.y) < 40],
@@ -22,14 +23,14 @@ function setup(k, i, y, random) {
   const stones = [target]
   if (k === 5) stones.push(rock(0, X + 39, Y - 55))
   if (k === 8) stones.push(rock(1, X + 38, y))
-  if (k !== 8 && i > 0) stones.push(rock(1, 786 + random() * 45, Y + (y > Y ? -1 : 1) * (99 - i * 14)))
-  if (i === 3 && k !== 8) stones.push(rock(0, 1148, 285))
+  if (k !== 8 && i > 0) stones.push(rock(1, 786 + random() * 45, Y + (y > Y ? -1 : 1) * (99 - i * 7)))
+  if (i === 9 && k !== 8) stones.push(rock(0, 1148, 285))
   return stones
 }
 export const drills = tasks.flatMap(([type, call, goal, pass], k) =>
-  [1, 4, 6, 8].map((end, i) => {
-    const seed = 701 + k * 4 + i, random = seeded(seed)
-    const y = Y + [0, 56, -68, 35][i] + Math.round(random() * 8)
-    return { name: type + ' ' + (i + 1), type, seed, end, call, goal, stones: setup(k, i, y, random), pass }
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((end, i) => {
+    const seed = 701 + k * 10 + i, random = seeded(seed)
+    const y = Y + [0, 56, -68, 35, -45, 62, -30, 48, -58, 20][i] + Math.round(random() * 8)
+    return { name: type + ' ' + end, type, seed, end, call, goal, stones: setup(k, i, y, random), pass }
   }),
 )

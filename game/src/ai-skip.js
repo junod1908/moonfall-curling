@@ -23,7 +23,7 @@ export function plan(m, ice, skip, random) {
   const x = call === 'guard' ? 788 : call === 'draw' ? X : rival.x - (call === 'freeze' ? 38 : 0)
   const y = call === 'guard' ? Y + (random() - 0.5) * 140 : call === 'draw' ? Y : rival.y
   const weight = weightFor(call === 'takeout' ? weights.takeout : Math.hypot(x - HACK, y - Y), ice)
-  const brushSteps = Math.round((150 * skip.sweep * (0.45 + 0.55 * skip.accuracy)) / Math.sqrt(ice.g)) // visible brushing, recorded in sweep stats
+  const brushSteps = Math.min(140, Math.round((56 * skip.sweep * (0.45 + 0.55 * skip.accuracy)) / Math.sqrt(Math.max(ice.g, 0.52)))) // R3 low-g cap: sweep time near player, skill still scales
   let best = -Infinity,
     shot
   for (const spin of [-1, 1])
